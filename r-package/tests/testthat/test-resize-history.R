@@ -92,3 +92,25 @@ test_that("removed and cleared plots leave the viewer's history", {
   expect_true(any(l == "History [0, 2]"), info = log_text(log))
   expect_true(any(l == "History []"), info = log_text(log))
 })
+
+test_that("the viewer can export a plot as PDF through R", {
+  rt <- new_runtime_dir()
+  log <- tempfile()
+  pid <- start_fake_viewer(rt, log, "--export-pdf")
+  on.exit(stop_process(pid))
+  run_r(c("options(device = rplot::rplot)", "plot(1:10)", "Sys.sleep(1)", "invisible(dev.off())"), rt)
+  exported <- grep("^Exported 100 ", fake_log(log), value = TRUE)
+  expect_length(exported, 1)
+  expect_match(exported, "bytes, starts \"%PDF\"", fixed = TRUE, info = log_text(log))
+})
+
+test_that("a zoomed request keeps the window size and enlarges the content", {
+  rt <- new_runtime_dir()
+  log <- tempfile()
+  pid <- start_fake_viewer(rt, log, c("--request", "800x600", "--request-zoom", "1.25"))
+  on.exit(stop_process(pid))
+  run_r(c("options(device = rplot::rplot)", "plot(1:10)", "Sys.sleep(1)", "invisible(dev.off())"), rt)
+  # The SVG is 800x600 (not 1000x750); its viewBox is the smaller page.
+  expect_true(any(fake_log(log) == "RenderResult 1 0 800x600 zoom 1.25 viewBox 640x480"),
+              info = log_text(log))
+})

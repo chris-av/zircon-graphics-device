@@ -74,6 +74,7 @@ fn main() {
             if let ToSession::RenderRequest {
                 request_id,
                 plot_id,
+                zoom,
                 ..
             } = msg
             {
@@ -86,6 +87,7 @@ fn main() {
                         plot_id,
                         rev: 1000,
                         size,
+                        zoom,
                         svg,
                     },
                 );
@@ -112,6 +114,7 @@ fn main() {
                 plot_id: id,
                 rev: id,
                 size,
+                zoom: 1.0,
                 svg,
             },
         )

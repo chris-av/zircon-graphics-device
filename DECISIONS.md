@@ -97,9 +97,9 @@ Rasterizing gets 2.5–6x faster (for example, ggplot_legend at 2x went from 81 
 
 ### D8. R client timing (milestone 1)
 
-- **Debounce:** `state_change` fires once per drawing operation. The worker renders after 20 ms with no further change, and at most 200 ms after the first change, so a long-running plot still updates.
+- **Debounce:** `state_change` fires once per drawing operation. The worker waits for 20 ms with no further change. In milestone 3 this became the first step of D11; the 200 ms cap became the 500 ms fallback there.
 - **Busy R:** the client renders with `wait_ms = 100`. If R is busy, the viewer gets `Busy` and the request is retried every 300 ms; unigd also sends `state_change` once R is free.
-- **Partial frames:** if R pauses for more than 20 ms in the middle of a plot (ggplot computes after `grid.newpage`), the viewer briefly shows the partial plot, usually a blank page. A plot that later finishes replaces it within one debounce. Quartz also shows partial drawing. This was not changed; revisit in milestone 2 if it flickers in real use.
+- **Partial frames:** if R paused for more than 20 ms in the middle of a plot (ggplot computes after `grid.newpage`), the viewer briefly showed the partial plot, usually a blank page. Superseded in milestone 3 by D11, which sends a frame only once R is idle.
 - **Reconnects:** after the viewer dies, the next plot reconnects or respawns it from the worker thread, never from R's thread. Reconnect attempts are at least 5 s apart, so a missing viewer costs nothing per plot.
 
 ### D9. Fake viewer for R tests
@@ -146,6 +146,59 @@ The R test "a request while R computes" checks this.
 
 **Isolated test viewer:** `RPLOT_VIEWER_ISOLATED=1` turns off the D-Bus single-instance check. A test viewer with its own `XDG_RUNTIME_DIR`, and an absolute `WAYLAND_DISPLAY`, then runs beside the user's viewer instead of replacing it. Before this, every test with the real viewer had to kill the user's viewer.
 
+### D11. Only finished frames: ask R's event loop whether R is idle (milestone 3)
+
+PLAN.md §5 says users never see a half-drawn plot. unigd signals each drawing operation but not the end of a plot, and a quiet period alone isn't enough. ggplot pauses for more than 20 ms after `grid.newpage()`, so a blank page used to flash before each ggplot.
+
+A plot is finished when R stops drawing *and* is idle, meaning at the prompt, in `Sys.sleep()`, or waiting for input. R runs its input handlers exactly then. `idle.rs` registers one input handler on a pipe (`addInputHandler(R_InputHandlers, fd, ...)`, declared by hand from `R_ext/eventloop.h`, as in D2). The sequence:
+1. After 20 ms with no drawing, the worker writes a byte to the pipe.
+2. R runs the handler on the main thread only when it is idle. The handler drains the pipe and wakes the clients.
+3. The frame is sent then.
+4. If R stays busy, a 500 ms fallback sends whatever is drawn, so long computations that draw as they go still show progress.
+
+The handler never calls into R and holds only short mutexes. In a forked child it drains the pipe but tells no one. It is registered when a device attaches, not on package load.
+
+The R tests cover three cases:
+- a plot that pauses for 300 ms of computation mid-draw is sent once;
+- an animation loop with `Sys.sleep(0.2)` sends every frame;
+- a 1.5 s computation after drawing gives one frame at the fallback, then the final frame.
+
+Live, the first frame sent of a ggplot followed by two more plots was the finished third plot. Latency after `plot()` is 34–68 ms, which is below the milestone 1 figure because R is idle at once.
+
+Side effect: a script that draws several plots without ever being idle (piped input, `source()` without pauses) shows only the last one until R is idle or the 500 ms fallback fires.
+
+### D12. PDF export comes from R; PNG and SVG come from the viewer (milestone 3)
+
+- **PNG** is the raster on screen, at screen resolution. It is encoded off the UI thread with tiny-skia, which resvg already includes.
+- **SVG** is the SVG R produced. It is written off the UI thread.
+- **PDF:** the planned `svg2pdf` (0.13, the latest) is built on usvg 0.45, and `krilla-svg` 0.8 on usvg 0.47. Neither can share our usvg 0.51 trees, and a second usvg would duplicate the font and text stack. unigd ships a Cairo PDF renderer, so the viewer sends `Export { format: Pdf }` and R answers with the bytes (`Exported`). R retries if busy and gives up after 30 s.
+  - Cost: no PDF once the R session has ended; the viewer says so.
+  - Benefit: the PDF is what R itself would write, with real fonts and no new dependency.
+  - This doesn't touch §2, which decides the display format only.
+
+Protocol version 2 adds `Export` and `Exported`, plus the zoom on `PlotChanged` and `RenderResult`. A version 1 peer gets the "update" message from the handshake.
+
+### D13. Zoom (milestone 3)
+
+`+`, `-` and `0` change a per-window zoom (×1.25 steps, 25%–400%). R lays the plot out on a page `zoom` times smaller, and the result is scaled to the window, so text and symbols grow while the plot still fills the window. The viewer rasterizes as usual.
+
+unigd's C API multiplies the output size by its `scale` argument; its R function `ugd_render` divides first. `Api::render` now does the same, so every caller asks for the output size it wants. The R test "a zoomed request keeps the window size" checks for an 800x600 SVG with a 640x480 viewBox at zoom 1.25. Before this fix, the viewer got a 1000x750 frame and shrank it, so zoom had no visible effect.
+
+### D14. Controls, keys, configuration (milestone 3)
+
+- **Controls:** previous, "n / N" (with the zoom when it isn't 100%), next, and a menu with copy, save, zoom, fullscreen and delete. They sit in a pill at the top centre, because toasts and the busy pill use the bottom. A crossfade (200 ms) shows them on pointer motion or when the pointer enters the window, and hides them after 1.5 s idle or when the pointer leaves. They stay while hovered or while the menu is open. These are the controls PLAN.md §5 asks for, so no permanent UI element was added.
+- **Theme:** the controls and pill use libadwaita's `@window_bg_color` and `@window_fg_color`, so they follow the system theme. On this machine that includes the user's own `gtk.css` (a palette generated from kitty), so they appear black and green here. The plot is never recoloured.
+- **Keys:** window actions (`win.previous`, …) bound with `set_accels_for_action` from the config, using the defaults from PLAN.md §5 plus obvious synonyms (arrows, PgUp/PgDn, Home/End, Ctrl+C/S/W, F11, keypad). `+` is matched as `plus` and `<Shift>plus`, and `=` also zooms in.
+- **Delete:** the plot is hidden at once, with an Undo toast for 5 s. `RemovePlot` goes to R only when the toast closes without Undo; R's `PlotRemoved` and `History` then confirm it.
+- **Config** (`config.toml`, all optional): `default_size`, `decorations` (`client`/`none`), `follow_newest` (default true, as PLAN.md asks), `history_limit` and `[keys]`.
+  - `history_limit` defaults to 50 plots per session. Beyond that, the viewer asks R to remove the oldest, which bounds memory in both R and the viewer. 0 means no limit. This is a judgement call; the plan named the setting but not a default.
+  - Unknown keys and wrong types are errors, not silently ignored: the defaults are used and one line goes to stderr.
+- **Focus:** a rule with `no_initial_focus = true` (Hyprland 0.57 Lua) keeps focus in the editor. Tested live: without the rule the new viewer window took focus from kitty; with it, kitty kept focus. The rule was added with `hyprctl eval` and disabled again afterwards; the user's config files were not touched. It is documented in the README.
+
+### D15. Emoji: keep R's widths (milestone 3, closes the D4 caveat)
+
+PLAN.md §5: "Text MUST match the widths R used for layout." unigd measures emoji too narrowly, and resvg honours `textLength`, so emoji strings are squeezed horizontally but fit exactly where R placed them. Dropping `textLength` for such strings would draw them wider than R's layout, so they could overlap axis labels or legends. That would break the MUST. Decision: keep `textLength`. The real fix belongs in R's text measurement (unigd/systemfonts using a fallback font for emoji), so it could be reported upstream.
+
 ## Dependencies
 
 - `extendr-api` 0.9: R bindings for the R package (decided in PLAN.md §2).
@@ -154,6 +207,8 @@ The R test "a request while R computes" checks this.
 - `serde` 1 (derive) and `postcard` 1: protocol messages. postcard is a small, `no_std`-capable, stable binary format with no schema compiler; serde derive keeps message types plain Rust enums.
 - `async-channel` 2: the server and render threads send to the GTK main loop, which awaits the channel in `glib::spawn_future_local`, so the UI thread never blocks. glib's own channel was removed from gtk-rs.
 - `proptest` 1 (dev only): fuzzes the frame decoder and handshake with random bytes.
+- `toml` 1 (parse and serde only) and `serde` 1 in the viewer: reads the optional `config.toml` (PLAN.md §5 names TOML).
+- Considered and not added: `svg2pdf` and `krilla-svg` (their usvg versions don't match ours; see D12).
 
 ## Measurements
 
@@ -180,7 +235,14 @@ The 100k case is slow because usvg parses 100k `<circle>` elements. Fixing that 
 ## Untested
 
 - After the fix, GTK sharpness was verified at 1.25x–2x on a headless Hyprland output and at 1x on eDP-1, but not recaptured on the physical panel at 1.5x. The compositor path is the same.
-- Emoji width handling is undecided (D4). It was planned for milestone 1 but deferred to milestone 3 (polish). Colour emoji show, but squeezed horizontally to unigd's `textLength`.
+- Emoji are drawn squeezed to R's widths by decision (D15); a real fix would need R-side measurement.
+- Milestone 3, not exercised live:
+  - Copy (`y`) was not run, because it would overwrite the user's clipboard. It is one GTK call (`clipboard().set_texture`).
+  - The save dialog was not driven. The PDF path through R is covered by an R test, but the dialog and writing PNG and SVG files were not.
+  - Undo needs a click on the toast button and was not tested. Delete without Undo was tested live, and R removed the plot.
+  - Fading in on real mouse movement. After a pointer warp with `hyprctl`, the controls did not appear within 0.4 s, even with an enter handler added. They appeared later in the same run (screenshot after the zoom keys), so the reveal works, but which event triggered it is unknown. A warp may not send pointer events the way a real mouse does. A real mouse needs checking.
+  - Keypad keys, `decorations = "none"` on screen, and fractional scales with the controls.
+- The quartz comparison (milestone 3's acceptance) is the user's.
 - R.nvim: the agent tested the viewer from plain `R --interactive` only, not from R.nvim. The connection path does not depend on the front end, but it is untested there.
 - Resizes in milestones 1 and 2 were made with `hyprctl` (single steps plus a burst of 12 steps 30 ms apart), not with a mouse drag. The burst led to one request, 75 ms after the last step.
 - History keys were sent with Hyprland's `send_shortcut`. `h` and `l` were tested live; `g`, `G`, Home, End and PageUp/PageDown share the code path but were not pressed.

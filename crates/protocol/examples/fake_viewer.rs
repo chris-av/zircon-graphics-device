@@ -11,11 +11,15 @@
 //! that size: the changed plot, or `--request-plot ID` once a later plot
 //! exists. `--request-delay` waits before asking; `--request-every` keeps
 //! asking (alternating with a slightly larger size) until the session ends.
+//! With `--export-pdf`, it asks for the first plot as PDF once.
 //! With `--exit-after N`, it exits after N messages (to test a viewer dying
 //! mid-session).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
+
+static EXPORT_PDF: AtomicBool = AtomicBool::new(false);
 
 use rplot_protocol::*;
 use std::io::Write;
@@ -50,11 +54,13 @@ fn main() {
     let request = opt("--request").map(|s| parse_size(&s));
     let exit_after: Option<usize> = opt("--exit-after").map(|s| s.parse().expect("N"));
     let ms = |name: &str| opt(name).map(|s| Duration::from_millis(s.parse().expect("MS")));
+    EXPORT_PDF.store(args.iter().any(|a| a == "--export-pdf"), Ordering::SeqCst);
     let plan = request.map(|size| RequestPlan {
         size,
         plot: opt("--request-plot").map(|s| s.parse().expect("ID")),
         delay: ms("--request-delay").unwrap_or_default(),
         every: ms("--request-every"),
+        zoom: opt("--request-zoom").map_or(1.0, |z| z.parse().expect("zoom")),
     });
 
     let path = socket_path().expect("socket path");
@@ -86,6 +92,7 @@ struct RequestPlan {
     plot: Option<PlotId>,
     delay: Duration,
     every: Option<Duration>,
+    zoom: f64,
 }
 
 /// Sends the planned request(s) for `plot` from its own thread.
@@ -106,7 +113,7 @@ fn start_requests(mut w: UnixStream, plan: RequestPlan, plot: PlotId) {
                 request_id: id,
                 plot_id: plot,
                 size,
-                zoom: 1.0,
+                zoom: plan.zoom,
             };
             if write_frame(&mut w, &req).is_err() {
                 return;
@@ -130,6 +137,7 @@ fn serve(
         return;
     }
     let mut asked = false;
+    let mut exported = false;
     loop {
         let msg: ToViewer = match read_frame(&mut s) {
             Ok(Some(m)) => m,
@@ -149,14 +157,35 @@ fn serve(
                 request_id,
                 plot_id,
                 size,
+                zoom,
+                svg,
                 ..
             } => {
-                format!(
+                let mut line = format!(
                     "RenderResult {request_id} {plot_id} {}x{}",
                     size.width, size.height
-                )
+                );
+                if *zoom != 1.0 {
+                    // The page R laid the plot out on: the root viewBox.
+                    let vb = svg
+                        .split("viewBox=\"")
+                        .nth(1)
+                        .and_then(|r| r.split('"').next())
+                        .map(|v| v.split_whitespace().skip(2).collect::<Vec<_>>().join("x"))
+                        .unwrap_or_default();
+                    line += &format!(" zoom {zoom} viewBox {vb}");
+                }
+                line
             }
             ToViewer::Busy { request_id } => format!("Busy {request_id}"),
+            ToViewer::Exported { request_id, result } => match result {
+                Ok(bytes) => format!(
+                    "Exported {request_id} {} bytes, starts {:?}",
+                    bytes.len(),
+                    String::from_utf8_lossy(&bytes[..bytes.len().min(4)])
+                ),
+                Err(e) => format!("Exported {request_id} error {e}"),
+            },
             ToViewer::DeviceActive(a) => format!("DeviceActive {a}"),
             ToViewer::SessionClosed => "SessionClosed".to_string(),
         };
@@ -165,7 +194,23 @@ fn serve(
             ToViewer::Hello { .. } => {
                 write_frame(&mut s, &ToSession::HelloAck { window_size: size }).unwrap();
             }
-            ToViewer::PlotChanged { plot_id, .. } if !asked => {
+            ToViewer::PlotChanged {
+                plot_id,
+                size,
+                zoom,
+                ..
+            } if !asked => {
+                if EXPORT_PDF.load(Ordering::SeqCst) && !exported {
+                    exported = true;
+                    let req = ToSession::Export {
+                        request_id: 100,
+                        plot_id,
+                        size,
+                        zoom,
+                        format: ExportFormat::Pdf,
+                    };
+                    write_frame(&mut s, &req).unwrap();
+                }
                 if let Some(plan) = plan {
                     // With --request-plot, wait until a later plot exists.
                     if plan.plot.is_none_or(|p| p != plot_id) {

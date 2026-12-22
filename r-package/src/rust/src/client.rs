@@ -9,7 +9,7 @@
 //!   socket belong to the parent.
 use crate::connect::{self, Connection};
 use crate::unigd::{self, Api, DeviceState, Handle, PlotId};
-use rplot_protocol::{read_frame, write_frame, Size, ToSession, ToViewer};
+use rplot_protocol::{read_frame, write_frame, ExportFormat, Size, ToSession, ToViewer};
 use std::ffi::{c_char, c_void};
 use std::os::unix::net::UnixStream;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -33,12 +33,27 @@ macro_rules! dlog {
 
 /// How long a render may wait for R's main thread before reporting busy.
 const RENDER_WAIT_MS: u32 = 100;
-/// Drawing bursts: wait for this much quiet before rendering...
+/// Drawing bursts: wait for this much quiet, then ask whether R is idle
+/// (idle.rs); only an idle R has certainly finished the plot...
 const DEBOUNCE: Duration = Duration::from_millis(20);
-/// ...but never longer than this, so animation loops still update.
-const DEBOUNCE_MAX: Duration = Duration::from_millis(200);
+/// ...but never wait longer than this after the first change, so long
+/// computations that draw as they go still show progress.
+const SHOW_AFTER: Duration = Duration::from_millis(500);
 /// Retry interval for busy requests if no state change arrives.
 const RETRY: Duration = Duration::from_millis(300);
+
+struct Export {
+    request_id: u64,
+    plot_id: PlotId,
+    size: Size,
+    zoom: f64,
+    format: ExportFormat,
+    /// Give up if R stays busy this long.
+    deadline: Instant,
+}
+
+/// How long an export may wait for a busy R before failing.
+const EXPORT_PATIENCE: Duration = Duration::from_secs(30);
 
 struct Request {
     request_id: u64,
@@ -57,15 +72,26 @@ struct Work {
     /// The newest request from the viewer; it supersedes older ones.
     request: Option<Request>,
     removals: Vec<PlotId>,
+    exports: Vec<Export>,
     /// Logical size of the session's window, as the viewer last told us.
     window: Option<Size>,
+    /// The window's zoom (None until the viewer asks for one: 1).
+    zoom: Option<f64>,
     /// The reader saw the connection end.
     disconnected: bool,
+    /// R's main thread reported idle (idle.rs) since we last asked.
+    idle: bool,
 }
 
 struct Shared {
     work: Mutex<Work>,
     wake: Condvar,
+}
+
+impl crate::idle::IdleListener for Shared {
+    fn r_is_idle(&self) {
+        self.with(|w| w.idle = true);
+    }
 }
 
 impl Shared {
@@ -118,6 +144,8 @@ pub fn attach(api: Api, devnum: i32, conn: Connection, info: ConnectInfo) -> Res
         wake: Condvar::new(),
     });
     let connected = Arc::new(AtomicBool::new(true));
+    let listener: std::sync::Weak<dyn crate::idle::IdleListener> = Arc::downgrade(&shared) as _;
+    let has_idle_probe = crate::idle::register(listener);
     let id = client_id(api);
     let mut client = Box::new(Client {
         api,
@@ -169,6 +197,7 @@ pub fn attach(api: Api, devnum: i32, conn: Connection, info: ConnectInfo) -> Res
                 sent_active: None,
                 last_newest: None,
                 reconnect_after: Instant::now(),
+                has_idle_probe,
             };
             let _ = catch_unwind(AssertUnwindSafe(|| w.run()));
         })
@@ -211,6 +240,7 @@ fn start_reader(stream: &UnixStream, shared: Arc<Shared>, slot: &ReaderSlot) {
                 })) => {
                     shared.with(|w| {
                         w.window = Some(size);
+                        w.zoom = Some(zoom);
                         w.request = Some(Request {
                             request_id,
                             plot_id,
@@ -222,6 +252,24 @@ fn start_reader(stream: &UnixStream, shared: Arc<Shared>, slot: &ReaderSlot) {
                 }
                 Ok(Some(ToSession::RemovePlot { plot_id })) => {
                     shared.with(|w| w.removals.push(plot_id));
+                }
+                Ok(Some(ToSession::Export {
+                    request_id,
+                    plot_id,
+                    size,
+                    zoom,
+                    format,
+                })) => {
+                    shared.with(|w| {
+                        w.exports.push(Export {
+                            request_id,
+                            plot_id,
+                            size,
+                            zoom,
+                            format,
+                            deadline: Instant::now() + EXPORT_PATIENCE,
+                        })
+                    });
                 }
                 Ok(Some(ToSession::HelloAck { window_size })) => {
                     shared.with(|w| w.window = Some(window_size));
@@ -240,6 +288,18 @@ fn start_reader(stream: &UnixStream, shared: Arc<Shared>, slot: &ReaderSlot) {
     }
 }
 
+/// (plot, upid, rounded size, zoom bits): what the viewer has of the newest plot.
+type NewestKey = (PlotId, i32, (i64, i64), u64);
+
+fn newest_key(plot: PlotId, upid: i32, size: Size, zoom: f64) -> NewestKey {
+    (
+        plot,
+        upid,
+        (size.width.round() as i64, size.height.round() as i64),
+        zoom.to_bits(),
+    )
+}
+
 struct Worker {
     api: Api,
     handle: Handle,
@@ -251,8 +311,9 @@ struct Worker {
     sent_ids: Vec<PlotId>,
     sent_active: Option<bool>,
     /// (plot, upid, size) of the newest plot as last sent.
-    last_newest: Option<(PlotId, i32, (i64, i64))>,
+    last_newest: Option<NewestKey>,
     reconnect_after: Instant,
+    has_idle_probe: bool,
 }
 
 enum Next {
@@ -260,6 +321,7 @@ enum Next {
     Sync,
     Request,
     Remove,
+    Export,
 }
 
 impl Worker {
@@ -273,6 +335,7 @@ impl Worker {
                 Next::Sync => self.sync(),
                 Next::Request => self.serve_request(),
                 Next::Remove => self.serve_removals(),
+                Next::Export => self.serve_exports(),
             }
         }
     }
@@ -291,24 +354,54 @@ impl Worker {
                 self.connected.store(false, Ordering::Relaxed);
             }
             if g.dirty {
-                // Debounce: let a burst of drawing finish.
+                // A plot is finished when R stops drawing and is idle.
                 let start = Instant::now();
                 loop {
+                    // Quiet period: let a burst of drawing finish.
                     g.dirty = false;
-                    drop(g);
-                    std::thread::sleep(DEBOUNCE);
-                    let Ok(g2) = self.shared.work.lock() else {
-                        return Next::Close;
+                    let (g2, _) = match self
+                        .shared
+                        .wake
+                        .wait_timeout_while(g, DEBOUNCE, |w| !w.dirty && !w.closing)
+                    {
+                        Ok(r) => r,
+                        Err(_) => return Next::Close,
                     };
                     g = g2;
                     if g.closing {
                         return Next::Close;
                     }
-                    if !g.dirty || start.elapsed() >= DEBOUNCE_MAX {
+                    if g.dirty && start.elapsed() < SHOW_AFTER {
+                        continue; // still drawing
+                    }
+                    if start.elapsed() >= SHOW_AFTER || !self.has_idle_probe {
                         break;
                     }
+                    // Ask R's event loop; it answers only once R is idle.
+                    g.idle = false;
+                    if !crate::idle::ask() {
+                        break;
+                    }
+                    let left = SHOW_AFTER.saturating_sub(start.elapsed());
+                    let (g2, _) = match self
+                        .shared
+                        .wake
+                        .wait_timeout_while(g, left, |w| !w.idle && !w.dirty && !w.closing)
+                    {
+                        Ok(r) => r,
+                        Err(_) => return Next::Close,
+                    };
+                    g = g2;
+                    if g.closing {
+                        return Next::Close;
+                    }
+                    if g.idle || start.elapsed() >= SHOW_AFTER {
+                        break;
+                    }
+                    // R drew more while we waited: start the quiet period again.
                 }
                 g.dirty = false;
+                g.idle = false;
                 return Next::Sync;
             }
             if g.request.is_some() {
@@ -316,6 +409,9 @@ impl Worker {
             }
             if !g.removals.is_empty() {
                 return Next::Remove;
+            }
+            if !g.exports.is_empty() {
+                return Next::Export;
             }
             match self.shared.wake.wait(g) {
                 Ok(g2) => g = g2,
@@ -370,8 +466,9 @@ impl Worker {
         }
     }
 
-    fn window(&self) -> Option<Size> {
-        self.shared.work.lock().ok().and_then(|g| g.window)
+    fn window(&self) -> Option<(Size, f64)> {
+        let g = self.shared.work.lock().ok()?;
+        Some((g.window?, g.zoom.unwrap_or(1.0)))
     }
 
     fn sync(&mut self) {
@@ -406,14 +503,10 @@ impl Worker {
             }
             self.sent_active = Some(state.active);
         }
-        let (Some(&newest), Some(win)) = (ids.last(), self.window()) else {
+        let (Some(&newest), Some((win, zoom))) = (ids.last(), self.window()) else {
             return;
         };
-        let key = (
-            newest,
-            state.upid,
-            (win.width.round() as i64, win.height.round() as i64),
-        );
+        let key = newest_key(newest, state.upid, win, zoom);
         if self.last_newest == Some(key) {
             return;
         }
@@ -422,12 +515,12 @@ impl Worker {
         let requested = self.shared.work.lock().ok().is_some_and(|g| {
             g.request
                 .as_ref()
-                .is_some_and(|r| r.plot_id == newest && same_size(r.size, win))
+                .is_some_and(|r| r.plot_id == newest && same_size(r.size, win) && r.zoom == zoom)
         });
         if requested {
             return;
         }
-        let Some((svg, size, upid)) = self.render(newest, win, 1.0) else {
+        let Some((svg, size, upid)) = self.render(newest, win, zoom) else {
             dlog!("sync: newest plot {newest} busy or gone");
             return;
         };
@@ -447,9 +540,10 @@ impl Worker {
             plot_id: newest,
             rev: upid as u32,
             size,
+            zoom,
             svg,
         }) {
-            self.last_newest = Some((newest, upid, key.2));
+            self.last_newest = Some(newest_key(newest, upid, win, zoom));
         }
     }
 
@@ -532,16 +626,13 @@ impl Worker {
                     plot_id: req.plot_id,
                     rev: state.upid as u32,
                     size,
+                    zoom: req.zoom,
                     svg,
                 });
                 // The viewer now has the newest plot at this size: the next
                 // sync must not send the same frame again as PlotChanged.
                 if sent && self.sent_ids.last() == Some(&req.plot_id) && same_size(size, req.size) {
-                    self.last_newest = Some((
-                        req.plot_id,
-                        state.upid,
-                        (size.width.round() as i64, size.height.round() as i64),
-                    ));
+                    self.last_newest = Some(newest_key(req.plot_id, state.upid, size, req.zoom));
                 }
             }
             unigd::CALL_BUSY => {
@@ -567,6 +658,66 @@ impl Worker {
                 }
             }
             _ => {} // the plot is gone
+        }
+    }
+
+    /// Renders exports with unigd's file renderers. A busy R is retried
+    /// until the export's deadline, then reported as an error.
+    fn serve_exports(&mut self) {
+        let jobs = self
+            .shared
+            .work
+            .lock()
+            .map(|mut g| std::mem::take(&mut g.exports))
+            .unwrap_or_default();
+        let mut retry = Vec::new();
+        for job in jobs {
+            let renderer = match job.format {
+                ExportFormat::Pdf => c"pdf",
+            };
+            // SAFETY: live handle.
+            let r = unsafe {
+                self.api.render(
+                    self.handle,
+                    renderer,
+                    job.plot_id,
+                    job.size.width,
+                    job.size.height,
+                    job.zoom,
+                    RENDER_WAIT_MS,
+                )
+            };
+            let result = match (r.status, r.data) {
+                (unigd::CALL_OK, Some(data)) if !data.is_empty() => Ok(data),
+                (unigd::CALL_BUSY, _) if Instant::now() < job.deadline => {
+                    retry.push(job);
+                    continue;
+                }
+                (unigd::CALL_BUSY, _) => {
+                    Err("R stayed busy; try again when it is idle".to_string())
+                }
+                _ => Err("R could not render this plot (was it removed?)".to_string()),
+            };
+            dlog!(
+                "export #{} -> {}",
+                job.request_id,
+                result
+                    .as_ref()
+                    .map_or_else(|e| e.clone(), |d| format!("{} bytes", d.len()))
+            );
+            self.send(&ToViewer::Exported {
+                request_id: job.request_id,
+                result,
+            });
+        }
+        if !retry.is_empty() {
+            self.shared.with(|w| w.exports.extend(retry));
+            if let Ok(g) = self.shared.work.lock() {
+                let _ = self
+                    .shared
+                    .wake
+                    .wait_timeout_while(g, RETRY, |w| !w.dirty && !w.closing);
+            }
         }
     }
 

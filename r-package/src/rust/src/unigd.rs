@@ -250,14 +250,44 @@ impl Api {
         zoom: f64,
         wait_ms: u32,
     ) -> Rendered {
+        // SAFETY: forwarded from the caller's contract.
+        unsafe { self.render(h, c"svg", plot, width, height, zoom, wait_ms) }
+    }
+
+    /// Renders a plot with unigd renderer `renderer` (e.g. "svg", "pdf") at
+    /// `width` x `height` (output units), content enlarged by `zoom`,
+    /// waiting at most `wait_ms` for R's main thread.
+    ///
+    /// # Safety
+    /// `h` is a live handle.
+    #[allow(clippy::too_many_arguments)]
+    pub unsafe fn render(
+        self,
+        h: Handle,
+        renderer: &std::ffi::CStr,
+        plot: PlotId,
+        width: f64,
+        height: f64,
+        zoom: f64,
+        wait_ms: u32,
+    ) -> Rendered {
         let mut acc = RenderAccess {
             buffer: std::ptr::null(),
             size: 0,
         };
         let mut status = CALL_FAILED;
+        // unigd's C API multiplies the size by `scale`, so the output would
+        // be (width*zoom) x (height*zoom). We want width x height with text
+        // and symbols `zoom` times larger: lay out on a page `zoom` times
+        // smaller, then scale up (as unigd's R function ugd_render does).
+        let zoom = if zoom.is_finite() && zoom > 0.0 {
+            zoom
+        } else {
+            1.0
+        };
         let args = RenderArgs {
-            width,
-            height,
+            width: width / zoom,
+            height: height / zoom,
             scale: zoom,
         };
         // SAFETY: h is live (caller); renderer ID is NUL-terminated; out-pointers
@@ -265,7 +295,7 @@ impl Api {
         let rh = unsafe {
             (self.0.device_render_create_wait)(
                 h,
-                c"svg".as_ptr(),
+                renderer.as_ptr(),
                 plot,
                 args,
                 &mut acc,

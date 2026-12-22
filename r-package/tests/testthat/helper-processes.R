@@ -39,7 +39,8 @@ stop_process <- function(pid) {
 
 fake_log <- function(log) {
   if (!file.exists(log)) return(character())
-  setdiff(readLines(log, warn = FALSE), "Listening")
+  l <- readLines(log, warn = FALSE)
+  l[l != "Listening"]  # not setdiff(): that would also drop repeated lines
 }
 
 # Runs `code` in a fresh R. interactive = TRUE runs it as a console session.

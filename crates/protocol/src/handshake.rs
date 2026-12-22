@@ -5,7 +5,7 @@ use std::io::{self, Read, Write};
 pub const MAGIC: [u8; 4] = *b"RPLT";
 
 /// Bump on any incompatible change to the messages or framing.
-pub const PROTOCOL_VERSION: u16 = 1;
+pub const PROTOCOL_VERSION: u16 = 2;
 
 const STATUS_OK: u8 = 0;
 const STATUS_VERSION_MISMATCH: u8 = 1;

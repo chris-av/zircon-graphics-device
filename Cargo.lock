@@ -1190,6 +1190,8 @@ dependencies = [
  "libadwaita",
  "resvg",
  "rplot-protocol",
+ "serde",
+ "toml",
 ]
 
 [[package]]

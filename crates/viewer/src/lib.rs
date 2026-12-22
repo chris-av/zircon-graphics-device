@@ -14,4 +14,5 @@ macro_rules! log {
     };
 }
 
+pub mod config;
 pub mod render;

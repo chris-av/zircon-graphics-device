@@ -3,7 +3,7 @@ mod app;
 mod plot_view;
 mod server;
 
-use rplot_viewer::{log, render};
+use rplot_viewer::{config, log, render};
 
 use adw::prelude::*;
 use gtk::glib;
@@ -50,7 +50,14 @@ fn main() -> glib::ExitCode {
         };
         load_css();
         let (queue, raster_rx) = render::start(Box::new(render::ResvgRenderer::new()));
-        let controller = app::App::new(gapp.clone(), queue);
+        let (cfg, problem) = match config::path() {
+            Some(p) => config::load_from(&p),
+            None => (config::Config::default(), None),
+        };
+        if let Some(problem) = problem {
+            eprintln!("rplot-viewer: {problem}");
+        }
+        let controller = app::App::new(gapp.clone(), queue, cfg);
 
         let c = controller.clone();
         glib::spawn_future_local(async move {
@@ -108,8 +115,14 @@ fn load_css() {
     };
     let css = gtk::CssProvider::new();
     css.load_from_string(
-        ".rplot-pill { padding: 4px 10px; border-radius: 999px; \
-         background-color: alpha(black, 0.65); color: white; font-size: smaller; }",
+        // Controls follow the light/dark theme (libadwaita's colours); the
+        // plot itself is never recoloured.
+        ".rplot-pill, .rplot-controls { \
+           background-color: alpha(@window_bg_color, 0.92); color: @window_fg_color; \
+           border-radius: 999px; box-shadow: 0 1px 4px alpha(black, 0.25); } \
+         .rplot-pill { padding: 4px 10px; font-size: smaller; } \
+         .rplot-controls { padding: 3px; } \
+         .rplot-count { padding: 0 6px; min-width: 4em; }",
     );
     gtk::style_context_add_provider_for_display(
         &display,

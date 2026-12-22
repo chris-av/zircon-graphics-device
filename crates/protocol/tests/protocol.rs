@@ -23,6 +23,7 @@ fn sample_to_viewer() -> Vec<ToViewer> {
             plot_id: 5,
             rev: 7,
             size,
+            zoom: 1.0,
             svg: "<svg/>".into(),
         },
         ToViewer::PlotRemoved { plot_id: 2 },
@@ -31,7 +32,16 @@ fn sample_to_viewer() -> Vec<ToViewer> {
             plot_id: 5,
             rev: 8,
             size,
+            zoom: 2.0,
             svg: "<svg>é</svg>".into(),
+        },
+        ToViewer::Exported {
+            request_id: 10,
+            result: Ok(vec![0x25, 0x50, 0x44, 0x46]),
+        },
+        ToViewer::Exported {
+            request_id: 11,
+            result: Err("R is busy".into()),
         },
         ToViewer::Busy { request_id: 9 },
         ToViewer::DeviceActive(false),
@@ -53,6 +63,13 @@ fn sample_to_session() -> Vec<ToSession> {
             zoom: 1.5,
         },
         ToSession::RemovePlot { plot_id: 3 },
+        ToSession::Export {
+            request_id: 2,
+            plot_id: 3,
+            size,
+            zoom: 1.0,
+            format: ExportFormat::Pdf,
+        },
     ]
 }
 
@@ -93,6 +110,7 @@ fn large_svg_round_trips() {
             width: 1.0,
             height: 1.0,
         },
+        zoom: 1.0,
         svg,
     };
     let bytes = encode(&m).unwrap();
@@ -132,6 +150,7 @@ fn oversized_message_is_not_encoded() {
             width: 1.0,
             height: 1.0,
         },
+        zoom: 1.0,
         svg,
     };
     assert!(matches!(encode(&m), Err(FrameError::TooLarge(_))));
@@ -282,7 +301,7 @@ proptest! {
     #[test]
     fn random_messages_round_trip(plot_id in any::<u32>(), rev in any::<u32>(),
                                   w in 1.0f64..10000.0, h in 1.0f64..10000.0, svg in ".{0,200}") {
-        let m = ToViewer::PlotChanged { plot_id, rev, size: Size { width: w, height: h }, svg };
+        let m = ToViewer::PlotChanged { plot_id, rev, size: Size { width: w, height: h }, zoom: 1.0, svg };
         let got: ToViewer = read_frame(&mut Cursor::new(encode(&m).unwrap())).unwrap().unwrap();
         prop_assert_eq!(got, m);
     }

@@ -13,6 +13,9 @@ use std::cell::{Cell, RefCell};
 #[derive(Clone)]
 pub struct Frame {
     pub texture: gdk::MemoryTexture,
+    /// The texture's pixels (premultiplied RGBA), for saving as PNG off the
+    /// UI thread.
+    pub pixels: glib::Bytes,
     pub plot_id: u32,
     pub rev: u32,
     pub scale: f64,

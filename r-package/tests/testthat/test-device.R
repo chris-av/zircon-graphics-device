@@ -153,3 +153,27 @@ test_that("a forked child does not touch the socket", {
   expect_equal(sum(grepl("^Hello", l)), 1, info = paste(l, collapse = "\n"))
   expect_true(any(grepl("^PlotChanged 1 ", l)), info = paste(l, collapse = "\n"))
 })
+
+test_that("ggsave() works while the viewer is open, and leaves the device alone", {
+  skip_if_not_installed("ggplot2")
+  rt <- new_runtime_dir()
+  log <- tempfile()
+  pid <- start_fake_viewer(rt, log)
+  on.exit(stop_process(pid))
+  out_file <- tempfile(fileext = ".png")
+  out <- run_r(c(
+    "options(device = rplot::rplot)",
+    "library(ggplot2)",
+    "p <- ggplot(mtcars, aes(wt, mpg)) + geom_point()",
+    "print(p)",
+    "d <- dev.cur()",
+    sprintf("ggsave('%s', p, width = 4, height = 3, dpi = 72)", out_file),
+    "cat('SAME_DEVICE', identical(dev.cur(), d), '\\n')",
+    "Sys.sleep(0.5)",
+    "invisible(dev.off())"
+  ), rt)
+  txt <- paste(out, collapse = "\n")
+  expect_true(file.exists(out_file), info = txt)
+  expect_match(txt, "SAME_DEVICE TRUE")
+  expect_true(any(grepl("^PlotChanged 0 ", fake_log(log))), info = txt)
+})

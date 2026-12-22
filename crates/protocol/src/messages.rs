@@ -26,11 +26,13 @@ pub enum ToViewer {
     },
     /// The plot history (oldest first). Sent whenever it changes.
     History { rev: u32, plots: Vec<PlotId> },
-    /// A finished frame of a plot, rendered after R drew it.
+    /// A finished frame of a plot, rendered after R drew it, at the
+    /// window's size and zoom.
     PlotChanged {
         plot_id: PlotId,
         rev: u32,
         size: Size,
+        zoom: f64,
         svg: String,
     },
     /// A plot left the history.
@@ -41,7 +43,13 @@ pub enum ToViewer {
         plot_id: PlotId,
         rev: u32,
         size: Size,
+        zoom: f64,
         svg: String,
+    },
+    /// Answer to a [`ToSession::Export`]: the file's bytes, or why not.
+    Exported {
+        request_id: u64,
+        result: Result<Vec<u8>, String>,
     },
     /// R could not run a [`ToSession::RenderRequest`] in time. The session
     /// retries by itself and sends a `RenderResult` later.
@@ -69,4 +77,19 @@ pub enum ToSession {
     },
     /// The user deleted this plot in the viewer and did not undo it.
     RemovePlot { plot_id: PlotId },
+    /// Render `plot_id` with one of unigd's file renderers, for saving.
+    Export {
+        request_id: u64,
+        plot_id: PlotId,
+        size: Size,
+        zoom: f64,
+        format: ExportFormat,
+    },
+}
+
+/// File formats only R can produce. (PNG and SVG come from the viewer.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ExportFormat {
+    /// unigd's Cairo PDF renderer.
+    Pdf,
 }

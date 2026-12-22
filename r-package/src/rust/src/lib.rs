@@ -7,6 +7,7 @@ use std::sync::Mutex;
 
 mod client;
 mod connect;
+mod idle;
 mod unigd;
 
 /// A connection made by `rplot_connect_`, waiting for the device to attach.

@@ -22,5 +22,5 @@ pub use frame::{decode, encode, read_frame, write_frame, FrameError, MAX_FRAME};
 pub use handshake::{
     accept_handshake, client_handshake, HandshakeError, Preamble, MAGIC, PROTOCOL_VERSION,
 };
-pub use messages::{PlotId, Size, ToSession, ToViewer};
+pub use messages::{ExportFormat, PlotId, Size, ToSession, ToViewer};
 pub use paths::{ensure_private_dir, runtime_dir, socket_path, PathError, APP_DIR, SOCKET_NAME};
