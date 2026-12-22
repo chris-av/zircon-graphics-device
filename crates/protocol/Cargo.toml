@@ -1,0 +1,17 @@
+[package]
+name = "rplot-protocol"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Wire protocol between the rplot R package and rplot-viewer"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+
+[dev-dependencies]
+proptest = "1"
+
+[lints]
+workspace = true

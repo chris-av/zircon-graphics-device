@@ -1,6 +1,19 @@
 [workspace]
 resolver = "2"
-# Members are added as each crate is created: crates/protocol, crates/viewer, r-package/src/rust
-members = []
+members = ["crates/protocol", "crates/viewer"]
+# The R package's crate links against R symbols, so it is built by R CMD INSTALL
+# and checked with clippy, but not part of a plain `cargo test`.
+default-members = ["crates/protocol", "crates/viewer"]
 # Milestone 0 throwaway programs are standalone crates.
 exclude = ["spikes"]
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.89"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

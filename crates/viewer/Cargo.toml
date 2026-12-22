@@ -1,0 +1,17 @@
+[package]
+name = "rplot-viewer"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Plot window for R on Wayland"
+
+[dependencies]
+rplot-protocol = { path = "../protocol" }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_16"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_6"] }
+resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
+async-channel = "2"
+
+[lints]
+workspace = true
