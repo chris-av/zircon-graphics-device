@@ -25,7 +25,7 @@ const CONTROLS_IDLE: Duration = Duration::from_millis(1500);
 const UNDO_SECONDS: u32 = 5;
 const ZOOM_STEP: f64 = 1.25;
 const ZOOM_RANGE: (f64, f64) = (0.25, 4.0);
-pub const APP_ID: &str = "io.github.diorite.RPlot";
+pub const APP_ID: &str = "io.github.zircon.RPlot";
 
 /// The newest SVG we have for a plot.
 struct PlotSvg {

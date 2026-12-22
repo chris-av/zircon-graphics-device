@@ -150,7 +150,7 @@ fn check_tex(label: &str, tex: &impl IsA<gdk::Texture>, scale: f64) {
 }
 
 fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id("io.github.diorite.SpikeSharp").build();
+    let app = adw::Application::builder().application_id("io.github.zircon.SpikeSharp").build();
     app.connect_activate(|app| {
         let area: Sharp = glib::Object::new();
         area.set_hexpand(true);

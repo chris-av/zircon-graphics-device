@@ -1,4 +1,4 @@
-# rplot (working name: diorite)
+# Zircon Graphics Window
 
 A plot window for R on Linux/Wayland that aims to feel like `quartz` on macOS:
 sharp text at any scale, smooth resizing, no flicker and almost no visible UI.
@@ -82,7 +82,7 @@ file gives the defaults and one message on the viewer's stderr.
 
 ## Hyprland
 
-The window's class (Wayland app ID) is `io.github.diorite.RPlot`.
+The window's class (Wayland app ID) is `io.github.zircon.RPlot`.
 
 A new window normally takes the keyboard focus. That is the compositor's
 decision, so to keep typing in your editor when the first plot appears, add a
@@ -92,7 +92,7 @@ rule. With Hyprland's Lua configuration (0.57 and later):
 hl.window_rule({
   name = "rplot",
   no_initial_focus = true,
-  match = { class = "^(io\\.github\\.diorite\\.RPlot)$" },
+  match = { class = "^(io\\.github\\.zircon\\.RPlot)$" },
 })
 ```
 
