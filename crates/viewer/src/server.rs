@@ -3,6 +3,7 @@
 use rplot_protocol::{
     accept_handshake, ensure_private_dir, read_frame, socket_path, write_frame, ToSession, ToViewer,
 };
+use rplot_viewer::log;
 use std::fs::File;
 use std::io;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -108,7 +109,7 @@ fn accept_loop(listener: UnixListener, events: async_channel::Sender<Event>) {
             .name(format!("rplot-conn-{conn}"))
             .spawn(move || serve(conn, stream, events));
         if let Err(e) = spawned {
-            crate::log!("could not spawn connection thread: {e}");
+            log!("could not spawn connection thread: {e}");
         }
     }
 }
@@ -117,7 +118,7 @@ fn serve(conn: ConnId, mut stream: UnixStream, events: async_channel::Sender<Eve
     // A client that connects and says nothing must not hold a thread forever.
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     if let Err(e) = accept_handshake(&mut stream) {
-        crate::log!("connection {conn}: {e}");
+        log!("connection {conn}: {e}");
         return;
     }
     let first: Result<Option<ToViewer>, _> = read_frame(&mut stream);
@@ -127,15 +128,15 @@ fn serve(conn: ConnId, mut stream: UnixStream, events: async_channel::Sender<Eve
             pid,
             label,
         })) => {
-            crate::log!("connection {conn}: session {session_id:x}, pid {pid}, {label}");
+            log!("connection {conn}: session {session_id:x}, pid {pid}, {label}");
             (session_id, label)
         }
         Ok(_) => {
-            crate::log!("connection {conn}: first message was not Hello");
+            log!("connection {conn}: first message was not Hello");
             return;
         }
         Err(e) => {
-            crate::log!("connection {conn}: {e}");
+            log!("connection {conn}: {e}");
             return;
         }
     };
@@ -159,7 +160,7 @@ fn serve(conn: ConnId, mut stream: UnixStream, events: async_channel::Sender<Eve
             }
         }
         Err(e) => {
-            crate::log!("connection {conn}: {e}");
+            log!("connection {conn}: {e}");
             return;
         }
     }

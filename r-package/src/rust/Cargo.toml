@@ -1,0 +1,23 @@
+[package]
+name = "rplot"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+extendr-api = "0.9"
+rplot-protocol = { path = "../../../crates/protocol" }
+
+# This crate binds the unigd C API, so it needs `unsafe`: every block must
+# carry a SAFETY comment instead of the workspace-wide ban.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+undocumented_unsafe_blocks = "deny"

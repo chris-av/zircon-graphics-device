@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/protocol", "crates/viewer"]
+members = ["crates/protocol", "crates/viewer", "r-package/src/rust"]
 # The R package's crate links against R symbols, so it is built by R CMD INSTALL
 # and checked with clippy, but not part of a plain `cargo test`.
 default-members = ["crates/protocol", "crates/viewer"]

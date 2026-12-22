@@ -70,17 +70,80 @@ Spike: `spikes/gtk-sharp/`, using gtk4-rs 0.11 (feature `v4_16`) and libadwaita 
   - Test without touching real displays: `hyprctl output create headless NAME`.
   - Window rules are written as `hl.window_rule({...})`. The README's Hyprland examples must use this Lua syntax, with the older `windowrule` syntax as a secondary example.
 
+### D6. Rectangular clips are drawn without resvg's clip machinery (milestone 1)
+
+Every unigd SVG wraps the whole plot in `<g clip-path>`: one clip covering the canvas and one per panel. resvg handles any clip by rendering the group into a full-canvas layer and multiplying by a full-canvas mask. A 948x1038 ggplot took 49 ms to rasterize, against 7 ms with the clips removed. R only clips to axis-aligned rectangles, so `render::draw_group` walks the tree itself:
+- A clip that covers the canvas is skipped.
+- A smaller rectangular clip draws its group into a layer the size of the rectangle, and scales the border pixels by their exact coverage, which is what an antialiased mask gives.
+- Anything else (masks, filters, opacity, non-rectangular clips, rotation) goes to `resvg::render_node` unchanged.
+
+usvg gives horizontal and vertical lines no layer box, so `render_node` cannot draw them; `draw_group` strokes those itself (solid colour only, which is all R produces). The bug this caught was boxplot medians going missing.
+
+`crates/viewer/tests/fast_clip.rs` compares the result to `resvg::render` for the nine samples in `examples/svg/` at 1x, 1.5x and 2x. It requires fewer than 0.5% of pixels to differ by more than 16/255.
+- Seven samples match exactly at every scale.
+- `lines` differs by 0.04–0.07% and `plotmath` by under 0.01%.
+- `rotated_text` differs by 0.27–0.35%.
+- `facets` differs by 0.17% at 1.5x and 0.08% at 2x. The difference is a one-pixel column at a panel edge that falls on a half-pixel; both renders are plausible.
+
+Rasterizing gets 2.5–6x faster (for example, ggplot_legend at 2x went from 81 ms to 18 ms). The 100k-point scatter is still about 400 ms in the viewer, because parsing and drawing 100k paths dominate; see Measurements.
+
+### D7. Viewer state and render requests (milestone 1)
+
+- **Tree cache key:** the cache key is the SVG `Arc<str>` itself (pointer equality), not (session, plot, rev). A re-render at a new size keeps the same rev, so keying by rev showed the old size forever.
+- **Sessions:** sessions are keyed by the R session's random `session_id`, with a separate connection → session map. After the viewer is killed and restarted, or the socket drops, R reconnects into the same window.
+- **Window size for new sessions:** `HelloAck` sends the size of the most recently resized window (default 720x576), so R draws the first plot at the size it will be shown.
+- **Request loops:** `last_asked` guards against loops. The viewer asks for a plot at a given size at most once until a new `PlotChanged` arrives for that plot, so a session that answers at another size cannot loop.
+- **Settle time:** the viewer asks R to redraw 75 ms after the last size change. It started at 120 ms, which missed the 200 ms resize target (see Measurements). Until then the old raster is shown aspect-fit.
+
+### D8. R client timing (milestone 1)
+
+- **Debounce:** `state_change` fires once per drawing operation. The worker renders after 20 ms with no further change, and at most 200 ms after the first change, so a long-running plot still updates.
+- **Busy R:** the client renders with `wait_ms = 100`. If R is busy, the viewer gets `Busy` and the request is retried every 300 ms; unigd also sends `state_change` once R is free.
+- **Partial frames:** if R pauses for more than 20 ms in the middle of a plot (ggplot computes after `grid.newpage`), the viewer briefly shows the partial plot, usually a blank page. A plot that later finishes replaces it within one debounce. Quartz also shows partial drawing. This was not changed; revisit in milestone 2 if it flickers in real use.
+- **Reconnects:** after the viewer dies, the next plot reconnects or respawns it from the worker thread, never from R's thread. Reconnect attempts are at least 5 s apart, so a missing viewer costs nothing per plot.
+
+### D9. Fake viewer for R tests
+
+`crates/protocol/examples/fake_viewer.rs` binds the socket, answers `Hello`, can request a plot at another size, can exit after N messages, and logs every message to a file. `r-package/tests/testthat/test-device.R` starts it with a private `XDG_RUNTIME_DIR` and runs R in child processes, so the tests need no display and never start the real viewer.
+
+The tests cover:
+- Loading the package changes nothing.
+- A plot arrives at the window size.
+- A resize request gets a `RenderResult`.
+- `Rscript` and knitr never contact the viewer.
+- No viewer: exactly one warning, then pdf.
+- A viewer dying mid-session leaves R working.
+- `mclapply` children never connect (one `Hello` only) and the parent keeps working.
+
+Build the fake viewer with `cargo build -p rplot-protocol --example fake_viewer` before running the tests. Otherwise the tests are skipped.
+
 ## Dependencies
 
 - `extendr-api` 0.9: R bindings for the R package (decided in PLAN.md §2).
 - `gtk4` 0.11, `libadwaita` 0.9: viewer UI (decided in PLAN.md §2).
 - `resvg` 0.51 (with `usvg`, `tiny-skia`, `fontdb`): SVG rasterization (decided in PLAN.md §2).
+- `serde` 1 (derive) and `postcard` 1: protocol messages. postcard is a small, `no_std`-capable, stable binary format with no schema compiler; serde derive keeps message types plain Rust enums.
+- `async-channel` 2: the server and render threads send to the GTK main loop, which awaits the channel in `glib::spawn_future_local`, so the UI thread never blocks. glib's own channel was removed from gtk-rs.
+- `proptest` 1 (dev only): fuzzes the frame decoder and handshake with random bytes.
 
 ## Measurements
 
-Hardware: Intel Core i5-10310U (4 cores, 8 threads), 15 GB RAM, Arch Linux, kernel 7.3, Hyprland, eDP-1 plus DP-5 at scale 1. Full §6 measurements come in milestone 1. Milestone 0 timings are in D3 and D4.
+Hardware: Intel Core i5-10310U (4 cores, 8 threads), 15 GB RAM, Arch Linux, kernel 7.3, Hyprland 0.57, eDP-1 plus DP-5 at scale 1, R 4.6.2, release builds. Milestone 0 timings are in D3 and D4.
+
+Timestamps come from `RPLOT_DEBUG=1` logs (R side, client worker and viewer share the wall clock). "Ready" means the raster is uploaded, which is the last step before GTK draws it on the next frame (about 16 ms at 60 Hz).
+
+| §6 target | Measured (milestone 1) | Met? |
+|---|---|---|
+| Plot visible < 100 ms after R finishes, viewer running | Base plots at 948x1038: 75–80 ms from `plot()` returning to ready (20 ms debounce + about 20 ms unigd SVG + transfer + about 36 ms raster), so roughly 90–95 ms on screen | Yes, narrowly |
+| First plot including viewer start < 500 ms | 305 ms for `plot()` to return (GTK start, connect, `HelloAck`), 355 ms to the first raster on screen | Yes |
+| Redraw after resize < 200 ms | ggplot2 (mpg scatter, colour legend), R idle in `Sys.sleep`: 165–190 ms from the compositor resize to ready, so 180–205 ms on screen. With a 120 ms settle it was 224–238 ms. | Borderline |
+| 100k-point scatter must not block | `plot()` returns in 21 ms and R is free immediately. The viewer has the plot ready 510 ms later: 90 ms for the debounce plus the unigd SVG, then 414 ms to parse and rasterize. The UI stays responsive because parsing and rasterizing run on the render thread. | R never blocked; the display itself is slow |
+
+The 100k case is slow because usvg parses 100k `<circle>` elements. Fixing that would take a different input format than SVG, which is a PLAN.md §2 decision, so it was not changed.
 
 ## Untested
 
 - After the fix, GTK sharpness was verified at 1.25x–2x on a headless Hyprland output and at 1x on eDP-1, but not recaptured on the physical panel at 1.5x. The compositor path is the same.
-- Emoji width handling is undecided (D4).
+- Emoji width handling is undecided (D4). It was planned for milestone 1 but deferred to milestone 3 (polish). Colour emoji show, but squeezed horizontally to unigd's `textLength`.
+- R.nvim: the agent tested the viewer from plain `R --interactive` only, not from R.nvim. The connection path does not depend on the front end, but it is untested there.
+- The resize measurement used discrete `hyprctl` resizes. Continuous mouse dragging was checked only by the code path (preview while the size is changing, one request after 75 ms of no change), not timed.

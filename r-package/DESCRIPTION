@@ -1,0 +1,14 @@
+Package: rplot
+Title: A Native Plot Window for R on Wayland
+Version: 0.1.0
+Authors@R: person("rplot", "authors", role = c("aut", "cre"), email = "noreply@example.invalid")
+Description: Shows R plots in a native Wayland window, drawn by a separate
+    viewer process from SVG produced by 'unigd'. Opt in with
+    options(device = rplot::rplot).
+License: file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.2)
+Imports: unigd (>= 1.0.0), grDevices
+Suggests: testthat (>= 3.0.0), ggplot2, knitr
+SystemRequirements: Cargo (Rust's package manager), rustc >= 1.89
+Config/testthat/edition: 3

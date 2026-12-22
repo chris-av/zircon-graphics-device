@@ -1,24 +1,15 @@
 //! rplot-viewer: one process serving every R session's plot window.
 mod app;
 mod plot_view;
-mod render;
 mod server;
+
+use rplot_viewer::{log, render};
 
 use adw::prelude::*;
 use gtk::glib;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-
-/// Logs to stderr when `RPLOT_DEBUG` is set.
-#[macro_export]
-macro_rules! log {
-    ($($t:tt)*) => {
-        if std::env::var_os("RPLOT_DEBUG").is_some() {
-            eprintln!("rplot-viewer: {}", format!($($t)*));
-        }
-    };
-}
 
 /// Quit after this long with no sessions and no windows.
 const IDLE_QUIT: Duration = Duration::from_secs(300);
@@ -63,7 +54,7 @@ fn main() -> glib::ExitCode {
             while let Ok(r) = raster_rx.recv().await {
                 match r {
                     Ok(r) => c.handle_raster(r),
-                    Err((slot, e)) => crate::log!("session {slot}: render failed: {e}"),
+                    Err((slot, e)) => log!("session {slot}: render failed: {e}"),
                 }
             }
         });

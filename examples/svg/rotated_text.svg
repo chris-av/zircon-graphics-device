@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="httpgd" width="720" height="576" viewBox="0 0 720 576">
+<defs>
+<style type='text/css'><![CDATA[
+.httpgd line,.httpgd polyline,.httpgd polygon,.httpgd path,.httpgd rect,.httpgd circle{fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10}
+.httpgd text{white-space:pre}
+.httpgd .iw>*{stroke-width:inherit}
+.httpgd .is>*{stroke:inherit}
+.httpgd .iso>*{stroke-opacity:inherit}
+.httpgd .id>*{stroke-dasharray:inherit}
+.httpgd .ic>*{stroke-linecap:inherit}
+.httpgd .ij>*{stroke-linejoin:inherit}
+.httpgd .im>*{stroke-miterlimit:inherit}
+.httpgd .if>*{fill:inherit}
+.httpgd .ifo>*{fill-opacity:inherit}
+.httpgd .ir>*{fill-rule:inherit}
+]]></style>
+<clipPath id="c0"><rect x="0" y="0" width="720" height="576"/></clipPath>
+<clipPath id="c1"><rect x="33.71" y="23.54" width="680.81" height="488.49"/></clipPath>
+</defs>
+<rect width="720" height="576" style="stroke: none;fill: #FFFFFF;"/>
+<g clip-path="url(#c0)">
+<rect x="0" y="0" width="720" height="576" style="stroke-width: 1.07;stroke: #FFFFFF;fill: #FFFFFF;"/>
+</g><g clip-path="url(#c1)">
+<rect x="33.71" y="23.54" width="680.81" height="488.49" style="stroke: none;fill: #EBEBEB;"/>
+<g class="iw is ic" style="stroke-width: .53;stroke: #FFFFFF;stroke-linecap: butt;">
+<polyline points="33.71,448.2 714.52,448.2"/>
+<polyline points="33.71,309.42 714.52,309.42"/>
+<polyline points="33.71,170.65 714.52,170.65"/>
+<polyline points="33.71,31.87 714.52,31.87"/>
+</g>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #FFFFFF;stroke-linecap: butt;">
+<polyline points="33.71,378.81 714.52,378.81"/>
+<polyline points="33.71,240.03 714.52,240.03"/>
+<polyline points="33.71,101.26 714.52,101.26"/>
+<polyline points="60.59,512.03 60.59,23.54"/>
+<polyline points="105.38,512.03 105.38,23.54"/>
+<polyline points="150.17,512.03 150.17,23.54"/>
+<polyline points="194.96,512.03 194.96,23.54"/>
+<polyline points="239.75,512.03 239.75,23.54"/>
+<polyline points="284.54,512.03 284.54,23.54"/>
+<polyline points="329.33,512.03 329.33,23.54"/>
+<polyline points="374.12,512.03 374.12,23.54"/>
+<polyline points="418.91,512.03 418.91,23.54"/>
+<polyline points="463.7,512.03 463.7,23.54"/>
+<polyline points="508.49,512.03 508.49,23.54"/>
+<polyline points="553.28,512.03 553.28,23.54"/>
+<polyline points="598.07,512.03 598.07,23.54"/>
+<polyline points="642.86,512.03 642.86,23.54"/>
+<polyline points="687.65,512.03 687.65,23.54"/>
+</g>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="60.59" y1="271.26" x2="60.59" y2="226.16"/>
+<line x1="60.59" y1="309.42" x2="60.59" y2="337.18"/>
+</g>
+<polygon points="43.79,271.26 43.79,309.42 77.38,309.42 77.38,271.26 43.79,271.26" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="43.79" y1="295.54" x2="77.38" y2="295.54" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="105.38" y1="295.54" x2="105.38" y2="240.03"/>
+<line x1="105.38" y1="420.44" x2="105.38" y2="462.08"/>
+</g>
+<polygon points="88.58,295.54 88.58,420.44 122.17,420.44 122.17,295.54 88.58,295.54" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="88.58" y1="337.18" x2="122.17" y2="337.18" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="150.17" y1="364.93" x2="150.17" y2="323.3"/>
+<line x1="150.17" y1="434.32" x2="150.17" y2="489.83"/>
+</g>
+<polygon points="133.37,364.93 133.37,434.32 166.96,434.32 166.96,364.93 133.37,364.93" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="133.37" y1="420.44" x2="166.96" y2="420.44" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="194.96" y1="351.06" x2="194.96" y2="295.54"/>
+<line x1="194.96" y1="420.44" x2="194.96" y2="448.2"/>
+</g>
+<polygon points="178.16,351.06 178.16,420.44 211.75,420.44 211.75,351.06 178.16,351.06" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="178.16" y1="406.57" x2="211.75" y2="406.57" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="239.75" y1="184.52" x2="239.75" y2="156.77"/>
+<line x1="239.75" y1="212.28" x2="239.75" y2="253.91"/>
+</g>
+<polygon points="222.95,184.52 222.95,212.28 256.54,212.28 256.54,184.52 222.95,184.52" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="222.95" y1="212.28" x2="256.54" y2="212.28" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="284.54" y1="267.79" x2="284.54" y2="226.16"/>
+<line x1="284.54" y1="295.54" x2="284.54" y2="323.3"/>
+</g>
+<polygon points="267.74,267.79 267.74,295.54 301.33,295.54 301.33,267.79 267.74,267.79" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="267.74" y1="288.61" x2="301.33" y2="288.61" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="329.33" y1="389.22" x2="329.33" y2="351.06"/>
+<line x1="329.33" y1="430.85" x2="329.33" y2="489.83"/>
+</g>
+<polygon points="312.53,389.22 312.53,430.85 346.12,430.85 346.12,389.22 312.53,389.22" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="312.53" y1="399.63" x2="346.12" y2="399.63" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="374.12" y1="406.57" x2="374.12" y2="406.57"/>
+<line x1="374.12" y1="448.2" x2="374.12" y2="448.2"/>
+</g>
+<polygon points="357.32,406.57 357.32,448.2 390.91,448.2 390.91,406.57 357.32,406.57" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="357.32" y1="427.38" x2="390.91" y2="427.38" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="418.91" y1="413.5" x2="418.91" y2="406.57"/>
+<line x1="418.91" y1="427.38" x2="418.91" y2="434.32"/>
+</g>
+<polygon points="402.11,413.5 402.11,427.38 435.7,427.38 435.7,413.5 402.11,413.5" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="402.11" y1="420.44" x2="435.7" y2="420.44" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="463.7" y1="392.69" x2="463.7" y2="392.69"/>
+<line x1="463.7" y1="420.44" x2="463.7" y2="420.44"/>
+</g>
+<polygon points="446.9,392.69 446.9,420.44 480.49,420.44 480.49,392.69 446.9,392.69" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="446.9" y1="406.57" x2="480.49" y2="406.57" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="508.49" y1="281.67" x2="508.49" y2="212.28"/>
+<line x1="508.49" y1="378.81" x2="508.49" y2="420.44"/>
+</g>
+<polygon points="491.69,281.67 491.69,378.81 525.28,378.81 525.28,281.67 491.69,281.67" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="491.69" y1="295.54" x2="525.28" y2="295.54" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="553.28" y1="281.67" x2="553.28" y2="267.79"/>
+<line x1="553.28" y1="295.54" x2="553.28" y2="309.42"/>
+</g>
+<polygon points="536.48,281.67 536.48,295.54 570.07,295.54 570.07,281.67 536.48,281.67" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="536.48" y1="295.54" x2="570.07" y2="295.54" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<circle cx="598.07" cy="337.18" r="1.95" style="stroke-width: .71;stroke: #333333;fill: #333333;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="598.07" y1="295.54" x2="598.07" y2="281.67"/>
+<line x1="598.07" y1="309.42" x2="598.07" y2="323.3"/>
+</g>
+<polygon points="581.27,295.54 581.27,309.42 614.86,309.42 614.86,295.54 581.27,295.54" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="581.27" y1="295.54" x2="614.86" y2="295.54" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="642.86" y1="243.5" x2="642.86" y2="142.89"/>
+<line x1="642.86" y1="378.81" x2="642.86" y2="448.2"/>
+</g>
+<polygon points="626.06,243.5 626.06,378.81 659.65,378.81 659.65,243.5 626.06,243.5" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="626.06" y1="295.54" x2="659.65" y2="295.54" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+<g class="iw is if" style="stroke-width: .71;stroke: #333333;fill: #333333;">
+<circle cx="687.65" cy="45.75" r="1.95"/>
+<circle cx="687.65" cy="45.75" r="1.95"/>
+<circle cx="687.65" cy="87.38" r="1.95"/>
+</g>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<line x1="687.65" y1="253.91" x2="687.65" y2="253.91"/>
+<line x1="687.65" y1="295.54" x2="687.65" y2="337.18"/>
+</g>
+<polygon points="670.85,253.91 670.85,295.54 704.44,295.54 704.44,253.91 670.85,253.91" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;fill: #FFFFFF;"/>
+<line x1="670.85" y1="253.91" x2="704.44" y2="253.91" style="stroke-width: 2.13;stroke: #333333;stroke-linecap: butt;stroke-linejoin: miter;"/>
+</g><g clip-path="url(#c0)">
+<text xml:space="preserve" x="28.78" y="381.95" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="10.07px" lengthAdjust="spacingAndGlyphs">20</text>
+<text xml:space="preserve" x="28.78" y="243.18" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="10.07px" lengthAdjust="spacingAndGlyphs">30</text>
+<text xml:space="preserve" x="28.78" y="104.4" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="10.07px" lengthAdjust="spacingAndGlyphs">40</text>
+<g class="iw is ic" style="stroke-width: 1.07;stroke: #333333;stroke-linecap: butt;">
+<polyline points="30.97,378.81 33.71,378.81"/>
+<polyline points="30.97,240.03 33.71,240.03"/>
+<polyline points="30.97,101.26 33.71,101.26"/>
+<polyline points="60.59,514.77 60.59,512.03"/>
+<polyline points="105.38,514.77 105.38,512.03"/>
+<polyline points="150.17,514.77 150.17,512.03"/>
+<polyline points="194.96,514.77 194.96,512.03"/>
+<polyline points="239.75,514.77 239.75,512.03"/>
+<polyline points="284.54,514.77 284.54,512.03"/>
+<polyline points="329.33,514.77 329.33,512.03"/>
+<polyline points="374.12,514.77 374.12,512.03"/>
+<polyline points="418.91,514.77 418.91,512.03"/>
+<polyline points="463.7,514.77 463.7,512.03"/>
+<polyline points="508.49,514.77 508.49,512.03"/>
+<polyline points="553.28,514.77 553.28,512.03"/>
+<polyline points="598.07,514.77 598.07,512.03"/>
+<polyline points="642.86,514.77 642.86,512.03"/>
+<polyline points="687.65,514.77 687.65,512.03"/>
+</g>
+<text xml:space="preserve" transform="translate(65.03,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="18.04px" lengthAdjust="spacingAndGlyphs">audi</text>
+<text xml:space="preserve" transform="translate(109.82,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="38.45px" lengthAdjust="spacingAndGlyphs">chevrolet</text>
+<text xml:space="preserve" transform="translate(154.61,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="26.5px" lengthAdjust="spacingAndGlyphs">dodge</text>
+<text xml:space="preserve" transform="translate(199.4,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="17.39px" lengthAdjust="spacingAndGlyphs">ford</text>
+<text xml:space="preserve" transform="translate(244.19,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="26.53px" lengthAdjust="spacingAndGlyphs">honda</text>
+<text xml:space="preserve" transform="translate(288.98,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="33.4px" lengthAdjust="spacingAndGlyphs">hyundai</text>
+<text xml:space="preserve" transform="translate(333.77,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="17.6px" lengthAdjust="spacingAndGlyphs">jeep</text>
+<text xml:space="preserve" transform="translate(378.56,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="42.36px" lengthAdjust="spacingAndGlyphs">land rover</text>
+<text xml:space="preserve" transform="translate(423.35,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="27.22px" lengthAdjust="spacingAndGlyphs">lincoln</text>
+<text xml:space="preserve" transform="translate(468.14,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="34.6px" lengthAdjust="spacingAndGlyphs">mercury</text>
+<text xml:space="preserve" transform="translate(512.93,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="26.5px" lengthAdjust="spacingAndGlyphs">nissan</text>
+<text xml:space="preserve" transform="translate(557.72,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="30.76px" lengthAdjust="spacingAndGlyphs">pontiac</text>
+<text xml:space="preserve" transform="translate(602.51,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="29.06px" lengthAdjust="spacingAndGlyphs">subaru</text>
+<text xml:space="preserve" transform="translate(647.3,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="26.41px" lengthAdjust="spacingAndGlyphs">toyota</text>
+<text xml:space="preserve" transform="translate(692.09,521.41) rotate(-45)" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 8.8px;fill: #4D4D4D;" textLength="48.61px" lengthAdjust="spacingAndGlyphs">volkswagen</text>
+<text xml:space="preserve" x="374.12" y="567.88" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 11px;" textLength="71.34px" lengthAdjust="spacingAndGlyphs">manufacturer</text>
+<text xml:space="preserve" transform="translate(13.33,267.79) rotate(-90)" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 11px;" textLength="21.05px" lengthAdjust="spacingAndGlyphs">hwy</text>
+<text xml:space="preserve" x="33.71" y="14.9" style="font-family: Noto Sans, sans-serif;font-size: 13.2px;" textLength="115.67px" lengthAdjust="spacingAndGlyphs">Rotated axis labels</text>
+</g>
+</svg>

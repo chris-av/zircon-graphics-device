@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="httpgd" width="720" height="576" viewBox="0 0 720 576">
+<defs>
+<style type='text/css'><![CDATA[
+.httpgd line,.httpgd polyline,.httpgd polygon,.httpgd path,.httpgd rect,.httpgd circle{fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10}
+.httpgd text{white-space:pre}
+.httpgd .iw>*{stroke-width:inherit}
+.httpgd .is>*{stroke:inherit}
+.httpgd .iso>*{stroke-opacity:inherit}
+.httpgd .id>*{stroke-dasharray:inherit}
+.httpgd .ic>*{stroke-linecap:inherit}
+.httpgd .ij>*{stroke-linejoin:inherit}
+.httpgd .im>*{stroke-miterlimit:inherit}
+.httpgd .if>*{fill:inherit}
+.httpgd .ifo>*{fill-opacity:inherit}
+.httpgd .ir>*{fill-rule:inherit}
+]]></style>
+<clipPath id="c0"><rect x="0" y="0" width="720" height="576"/></clipPath>
+</defs>
+<rect width="720" height="576" style="stroke: none;fill: #FFFFFF;"/>
+<g clip-path="url(#c0)">
+<g class="iw if" style="stroke-width: .75;fill: #BEBEBE;">
+<rect x="206.59" y="390.75" width="213.86" height="95.65"/>
+<rect x="206.59" y="275.97" width="499.01" height="95.65"/>
+<rect x="206.59" y="161.18" width="142.57" height="95.65"/>
+<rect x="206.59" y="46.4" width="356.44" height="95.65"/>
+</g>
+<text xml:space="preserve" x="187.2" y="442.86" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="156.82px" lengthAdjust="spacingAndGlyphs">A rather long category label</text>
+<text xml:space="preserve" x="187.2" y="328.08" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="140.5px" lengthAdjust="spacingAndGlyphs">Another descriptive label</text>
+<text xml:space="preserve" x="187.2" y="213.29" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="30.55px" lengthAdjust="spacingAndGlyphs">Short</text>
+<text xml:space="preserve" x="187.2" y="98.51" text-anchor="end" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="180.49px" lengthAdjust="spacingAndGlyphs">Measurement with units (mm/s)</text>
+<text xml:space="preserve" x="453.6" y="19.54" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 14.4px;font-weight: bold;" textLength="201.28px" lengthAdjust="spacingAndGlyphs">Long labels in base graphics</text>
+<g class="iw" style="stroke-width: .75;">
+<line x1="206.59" y1="504" x2="705.6" y2="504"/>
+<line x1="206.59" y1="504" x2="206.59" y2="511.2"/>
+<line x1="277.88" y1="504" x2="277.88" y2="511.2"/>
+<line x1="349.16" y1="504" x2="349.16" y2="511.2"/>
+<line x1="420.45" y1="504" x2="420.45" y2="511.2"/>
+<line x1="491.74" y1="504" x2="491.74" y2="511.2"/>
+<line x1="563.03" y1="504" x2="563.03" y2="511.2"/>
+<line x1="634.31" y1="504" x2="634.31" y2="511.2"/>
+<line x1="705.6" y1="504" x2="705.6" y2="511.2"/>
+</g>
+<text xml:space="preserve" x="206.59" y="529.92" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="6.86px" lengthAdjust="spacingAndGlyphs">0</text>
+<text xml:space="preserve" x="277.88" y="529.92" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="6.86px" lengthAdjust="spacingAndGlyphs">1</text>
+<text xml:space="preserve" x="349.16" y="529.92" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="6.86px" lengthAdjust="spacingAndGlyphs">2</text>
+<text xml:space="preserve" x="420.45" y="529.92" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="6.86px" lengthAdjust="spacingAndGlyphs">3</text>
+<text xml:space="preserve" x="491.74" y="529.92" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="6.86px" lengthAdjust="spacingAndGlyphs">4</text>
+<text xml:space="preserve" x="563.03" y="529.92" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="6.86px" lengthAdjust="spacingAndGlyphs">5</text>
+<text xml:space="preserve" x="634.31" y="529.92" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="6.86px" lengthAdjust="spacingAndGlyphs">6</text>
+<text xml:space="preserve" x="705.6" y="529.92" text-anchor="middle" style="font-family: Noto Sans, sans-serif;font-size: 12px;" textLength="6.86px" lengthAdjust="spacingAndGlyphs">7</text>
+</g>
+</svg>

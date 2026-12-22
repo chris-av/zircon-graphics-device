@@ -6,6 +6,7 @@ use crate::server::{ConnId, Event};
 use adw::prelude::*;
 use gtk::{gdk, glib};
 use rplot_protocol::{Size, ToSession, ToViewer};
+use rplot_viewer::log;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -13,7 +14,7 @@ use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 /// Wait this long after the last size change before asking R to redraw.
-const SETTLE: Duration = Duration::from_millis(120);
+const SETTLE: Duration = Duration::from_millis(75);
 pub const APP_ID: &str = "io.github.diorite.RPlot";
 const DEFAULT_SIZE: (i32, i32) = (720, 576);
 
@@ -75,7 +76,14 @@ impl Session {
 pub struct App {
     app: adw::Application,
     queue: Queue,
-    sessions: RefCell<HashMap<ConnId, Session>>,
+    /// Keyed by the session ID R chose, so a session that reconnects to this
+    /// viewer gets its window and history back.
+    sessions: RefCell<HashMap<u64, Session>>,
+    conns: RefCell<HashMap<ConnId, u64>>,
+    /// Size of the most recently resized plot window. New sessions draw
+    /// their first plot at this size: on a tiling compositor it is usually
+    /// the size the new window will get, which saves a redraw.
+    last_size: std::cell::Cell<Option<(i32, i32)>>,
 }
 
 impl App {
@@ -84,6 +92,8 @@ impl App {
             app,
             queue,
             sessions: RefCell::new(HashMap::new()),
+            conns: RefCell::new(HashMap::new()),
+            last_size: std::cell::Cell::new(None),
         })
     }
 
@@ -99,6 +109,37 @@ impl App {
                 label,
                 tx,
             } => {
+                self.conns.borrow_mut().insert(conn, session_id);
+                // R renders its first plot at the size the window will likely have.
+                let (w, h) = self.last_size.get().unwrap_or(DEFAULT_SIZE);
+                let mut size = Size {
+                    width: w as f64,
+                    height: h as f64,
+                };
+                let mut sessions = self.sessions.borrow_mut();
+                if let Some(s) = sessions.get_mut(&session_id) {
+                    // Reconnect: same window, same history.
+                    log!("session {session_id:x} reconnected as connection {conn}");
+                    s.conn = conn;
+                    s.tx = Some(tx);
+                    s.label = label;
+                    s.pending = None;
+                    s.last_asked = None;
+                    if let Some(v) = &s.view {
+                        let (vw, vh, _) = v.current_size();
+                        if vw > 0 && vh > 0 {
+                            size = Size {
+                                width: vw as f64,
+                                height: vh as f64,
+                            };
+                        }
+                    }
+                    if let Some(win) = &s.window {
+                        win.set_title(Some(&s.title()));
+                    }
+                    s.send(ToSession::HelloAck { window_size: size });
+                    return;
+                }
                 let session = Session {
                     conn,
                     session_id,
@@ -114,23 +155,26 @@ impl App {
                     pending: None,
                     last_asked: None,
                 };
-                // R renders its first plot at the size the window will have.
-                let (w, h) = DEFAULT_SIZE;
-                session.send(ToSession::HelloAck {
-                    window_size: Size {
-                        width: w as f64,
-                        height: h as f64,
-                    },
-                });
-                self.sessions.borrow_mut().insert(conn, session);
+                session.send(ToSession::HelloAck { window_size: size });
+                sessions.insert(session_id, session);
             }
-            Event::Message { conn, msg } => self.handle_message(conn, msg),
+            Event::Message { conn, msg } => {
+                let sid = self.conns.borrow().get(&conn).copied();
+                if let Some(sid) = sid {
+                    self.handle_message(sid, msg);
+                }
+            }
             Event::Disconnected { conn, reason } => {
+                let Some(sid) = self.conns.borrow_mut().remove(&conn) else {
+                    return;
+                };
                 if let Some(r) = reason {
-                    crate::log!("session {conn} disconnected: {r}");
+                    log!("session {sid:x} disconnected: {r}");
                 }
                 let mut sessions = self.sessions.borrow_mut();
-                let drop_it = match sessions.get_mut(&conn) {
+                let drop_it = match sessions.get_mut(&sid) {
+                    // A newer connection of the same session already took over.
+                    Some(s) if s.conn != conn => false,
                     Some(s) => {
                         s.tx = None;
                         s.pending = None;
@@ -143,13 +187,13 @@ impl App {
                     None => false,
                 };
                 if drop_it {
-                    sessions.remove(&conn);
+                    sessions.remove(&sid);
                 }
             }
         }
     }
 
-    fn handle_message(self: &Rc<Self>, conn: ConnId, msg: ToViewer) {
+    fn handle_message(self: &Rc<Self>, conn: u64, msg: ToViewer) {
         match msg {
             ToViewer::Hello { .. } => {}
             ToViewer::History { plots, .. } => {
@@ -197,13 +241,13 @@ impl App {
                 s.history.retain(|p| *p != plot_id);
             }
             ToViewer::Busy { request_id } => {
-                crate::log!("session {conn}: request {request_id} busy");
+                log!("session {conn}: request {request_id} busy");
             }
             ToViewer::DeviceActive(active) => {
-                crate::log!("session {conn}: device active = {active}");
+                log!("session {conn}: device active = {active}");
             }
             ToViewer::SessionClosed => {
-                crate::log!("session {conn}: device closed");
+                log!("session {conn}: device closed");
             }
         }
     }
@@ -212,7 +256,7 @@ impl App {
     /// should show), rasterizes it.
     fn accept_svg(
         self: &Rc<Self>,
-        conn: ConnId,
+        conn: u64,
         plot_id: u32,
         rev: u32,
         size: Size,
@@ -271,8 +315,7 @@ impl App {
         let Some(p) = s.svgs.get(&id) else { return };
         let (_, _, scale) = view.current_size();
         self.queue.push(Job {
-            slot: s.conn,
-            session: s.session_id,
+            slot: s.session_id,
             plot_id: id,
             rev: p.rev,
             svg: p.svg.clone(),
@@ -312,6 +355,12 @@ impl App {
         s.next_request += 1;
         s.pending = Some((request_id, id, want));
         s.last_asked = Some((id, want));
+        log!(
+            "session {}: request #{request_id} plot {id} at {}x{}",
+            s.conn,
+            want.width,
+            want.height
+        );
         s.send(ToSession::RenderRequest {
             request_id,
             plot_id: id,
@@ -350,7 +399,7 @@ impl App {
             cb as f32 / 255.0,
             ca as f32 / 255.0,
         );
-        crate::log!(
+        log!(
             "session {}: plot {} rev {} rasterized {}x{} in {:.1} ms",
             r.slot,
             r.plot_id,
@@ -368,7 +417,7 @@ impl App {
         });
     }
 
-    fn open_window(self: &Rc<Self>, conn: ConnId) {
+    fn open_window(self: &Rc<Self>, conn: u64) {
         let view = PlotView::default();
         let (w, h) = DEFAULT_SIZE;
         let window = adw::ApplicationWindow::builder()
@@ -405,7 +454,7 @@ impl App {
         window.present();
     }
 
-    fn on_resized(self: &Rc<Self>, conn: ConnId) {
+    fn on_resized(self: &Rc<Self>, conn: u64) {
         let mut sessions = self.sessions.borrow_mut();
         let Some(s) = sessions.get_mut(&conn) else {
             return;
@@ -434,7 +483,7 @@ impl App {
         }));
     }
 
-    fn on_window_closed(&self, conn: ConnId) {
+    fn on_window_closed(&self, conn: u64) {
         let mut sessions = self.sessions.borrow_mut();
         let remove = match sessions.get_mut(&conn) {
             Some(s) => {
