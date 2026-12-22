@@ -1,0 +1,7 @@
+target/
+*.o
+*.so
+*.Rcheck/
+*.tar.gz
+scratch/
+.Rhistory

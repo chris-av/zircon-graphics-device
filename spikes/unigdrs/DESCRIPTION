@@ -1,0 +1,10 @@
+Package: unigdrs
+Title: Milestone 0a Spike: unigd C API from Rust
+Version: 0.0.0
+Description: Throwaway spike. Attaches a Rust client to a unigd device.
+License: file LICENSE
+Encoding: UTF-8
+Imports: unigd
+LinkingTo: unigd
+SystemRequirements: Cargo (Rust's package manager), rustc
+Config/rextendr/version: 0.5.0

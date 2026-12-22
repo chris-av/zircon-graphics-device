@@ -1,0 +1,11 @@
+[package]
+name = "render-compare"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+resvg = "0.51"
+
+[profile.release]
+debug = false

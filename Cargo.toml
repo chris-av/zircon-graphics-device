@@ -1,0 +1,6 @@
+[workspace]
+resolver = "2"
+# Members are added as each crate is created: crates/protocol, crates/viewer, r-package/src/rust
+members = []
+# Milestone 0 throwaway programs are standalone crates.
+exclude = ["spikes"]

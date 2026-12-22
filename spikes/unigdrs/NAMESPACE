@@ -1,0 +1,3 @@
+useDynLib(unigdrs, .registration = TRUE)
+export(spike_attach, spike_request, spike_render_main, spike_revision)
+importFrom(unigd, ugd)
