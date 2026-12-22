@@ -175,6 +175,12 @@ impl PlotView {
         self.queue_draw();
     }
 
+    /// Shows nothing (the history is empty).
+    pub fn clear_frame(&self) {
+        self.imp().frame.replace(None);
+        self.queue_draw();
+    }
+
     pub fn frame(&self) -> Option<Frame> {
         self.imp().frame.borrow().clone()
     }

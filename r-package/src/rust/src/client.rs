@@ -417,6 +417,16 @@ impl Worker {
         if self.last_newest == Some(key) {
             return;
         }
+        // A pending viewer request for this very plot and size will answer
+        // it (as RenderResult); don't send the same frame twice.
+        let requested = self.shared.work.lock().ok().is_some_and(|g| {
+            g.request
+                .as_ref()
+                .is_some_and(|r| r.plot_id == newest && same_size(r.size, win))
+        });
+        if requested {
+            return;
+        }
         let Some((svg, size, upid)) = self.render(newest, win, 1.0) else {
             dlog!("sync: newest plot {newest} busy or gone");
             return;
@@ -517,13 +527,22 @@ impl Worker {
                     return;
                 };
                 let size = svg_size(&svg).unwrap_or(req.size);
-                self.send(&ToViewer::RenderResult {
+                let sent = self.send(&ToViewer::RenderResult {
                     request_id: req.request_id,
                     plot_id: req.plot_id,
                     rev: state.upid as u32,
                     size,
                     svg,
                 });
+                // The viewer now has the newest plot at this size: the next
+                // sync must not send the same frame again as PlotChanged.
+                if sent && self.sent_ids.last() == Some(&req.plot_id) && same_size(size, req.size) {
+                    self.last_newest = Some((
+                        req.plot_id,
+                        state.upid,
+                        (size.width.round() as i64, size.height.round() as i64),
+                    ));
+                }
             }
             unigd::CALL_BUSY => {
                 let mut req = req;

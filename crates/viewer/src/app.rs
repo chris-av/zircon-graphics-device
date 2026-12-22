@@ -15,6 +15,8 @@ use std::time::Duration;
 
 /// Wait this long after the last size change before asking R to redraw.
 const SETTLE: Duration = Duration::from_millis(75);
+/// Show the "waiting for R" pill when a redraw takes longer than this.
+const BUSY_PILL_AFTER: Duration = Duration::from_millis(300);
 pub const APP_ID: &str = "io.github.diorite.RPlot";
 const DEFAULT_SIZE: (i32, i32) = (720, 576);
 
@@ -36,6 +38,9 @@ struct Session {
     current: Option<u32>,
     window: Option<adw::ApplicationWindow>,
     view: Option<PlotView>,
+    /// Shown while a redraw is slow (step 4 of a resize).
+    pill: Option<gtk::Label>,
+    pill_timer: Option<glib::SourceId>,
     settle: Option<glib::SourceId>,
     next_request: u64,
     /// Newest request we sent; older results are still shown if they are newer
@@ -48,6 +53,19 @@ struct Session {
 }
 
 impl Session {
+    /// Sets the outstanding request. Clearing it hides the busy pill.
+    fn set_pending(&mut self, p: Option<(u64, u32, Size)>) {
+        if p.is_none() {
+            if let Some(id) = self.pill_timer.take() {
+                id.remove();
+            }
+            if let Some(pill) = &self.pill {
+                pill.set_visible(false);
+            }
+        }
+        self.pending = p;
+    }
+
     fn send(&self, msg: ToSession) {
         if let Some(tx) = &self.tx {
             let _ = tx.send(msg);
@@ -123,7 +141,7 @@ impl App {
                     s.conn = conn;
                     s.tx = Some(tx);
                     s.label = label;
-                    s.pending = None;
+                    s.set_pending(None);
                     s.last_asked = None;
                     if let Some(v) = &s.view {
                         let (vw, vh, _) = v.current_size();
@@ -150,6 +168,8 @@ impl App {
                     current: None,
                     window: None,
                     view: None,
+                    pill: None,
+                    pill_timer: None,
                     settle: None,
                     next_request: 1,
                     pending: None,
@@ -177,7 +197,7 @@ impl App {
                     Some(s) if s.conn != conn => false,
                     Some(s) => {
                         s.tx = None;
-                        s.pending = None;
+                        s.set_pending(None);
                         if let Some(w) = &s.window {
                             w.set_title(Some(&s.title()));
                         }
@@ -202,11 +222,11 @@ impl App {
                     return;
                 };
                 s.svgs.retain(|id, _| plots.contains(id));
-                s.history = plots;
+                let old = std::mem::replace(&mut s.history, plots);
                 if s.current.is_some_and(|c| !s.history.contains(&c)) {
-                    s.current = s.history.last().copied();
-                }
-                if let Some(w) = &s.window {
+                    s.current = nearest_remaining(&old, &s.history, s.current);
+                    self.show_current(s);
+                } else if let Some(w) = &s.window {
                     w.set_title(Some(&s.title()));
                 }
             }
@@ -227,7 +247,7 @@ impl App {
             } => {
                 if let Some(s) = self.sessions.borrow_mut().get_mut(&conn) {
                     if s.pending.is_some_and(|(id, _, _)| id == request_id) {
-                        s.pending = None;
+                        s.set_pending(None);
                     }
                 }
                 self.accept_svg(conn, plot_id, rev, size, svg, false);
@@ -238,7 +258,14 @@ impl App {
                     return;
                 };
                 s.svgs.remove(&plot_id);
+                let old = s.history.clone();
                 s.history.retain(|p| *p != plot_id);
+                if s.current == Some(plot_id) {
+                    s.current = nearest_remaining(&old, &s.history, s.current);
+                    self.show_current(s);
+                } else if let Some(w) = &s.window {
+                    w.set_title(Some(&s.title()));
+                }
             }
             ToViewer::Busy { request_id } => {
                 log!("session {conn}: request {request_id} busy");
@@ -267,8 +294,13 @@ impl App {
         let Some(s) = sessions.get_mut(&conn) else {
             return;
         };
-        if s.svgs.get(&plot_id).is_some_and(|p| p.rev > rev) {
-            return; // out of date
+        if let Some(p) = s.svgs.get(&plot_id) {
+            if p.rev > rev {
+                return; // out of date
+            }
+            if p.rev == rev && same(p.size, size) && *p.svg == *svg {
+                return; // already have exactly this
+            }
         }
         s.svgs.insert(
             plot_id,
@@ -305,7 +337,58 @@ impl App {
         }
         self.queue_render(s);
         // If R drew at a size other than the window's, ask for the right one.
-        Self::request_if_size_differs(s);
+        self.request_if_size_differs(s);
+    }
+
+    /// After the current plot changed: title, raster from the cached SVG if
+    /// any (shown scaled until the right size arrives), and a request.
+    fn show_current(self: &Rc<Self>, s: &mut Session) {
+        if let Some(w) = &s.window {
+            w.set_title(Some(&s.title()));
+        }
+        match s.current {
+            None => {
+                if let Some(v) = &s.view {
+                    v.clear_frame();
+                }
+            }
+            Some(_) => {
+                self.queue_render(s);
+                self.request_if_size_differs(s);
+            }
+        }
+    }
+
+    /// Moves through the history: `to` is an index, or relative with `rel`.
+    fn navigate(self: &Rc<Self>, sid: u64, nav: Nav) {
+        let mut sessions = self.sessions.borrow_mut();
+        let Some(s) = sessions.get_mut(&sid) else {
+            return;
+        };
+        let n = s.history.len();
+        if n == 0 {
+            return;
+        }
+        let at = s
+            .current
+            .and_then(|c| s.history.iter().position(|p| *p == c))
+            .unwrap_or(n - 1);
+        let to = match nav {
+            Nav::Prev => at.saturating_sub(1),
+            Nav::Next => (at + 1).min(n - 1),
+            Nav::First => 0,
+            Nav::Last => n - 1,
+        };
+        if to == at && s.current.is_some() {
+            return;
+        }
+        s.current = s.history.get(to).copied();
+        log!(
+            "session {sid:x}: showing plot {:?} ({}/{n})",
+            s.current,
+            to + 1
+        );
+        self.show_current(s);
     }
 
     fn queue_render(&self, s: &Session) {
@@ -323,7 +406,7 @@ impl App {
         });
     }
 
-    fn request_if_size_differs(s: &mut Session) {
+    fn request_if_size_differs(self: &Rc<Self>, s: &mut Session) {
         let (Some(id), Some(view)) = (s.current, s.view.as_ref()) else {
             return;
         };
@@ -336,8 +419,6 @@ impl App {
             height: h as f64,
         };
         let have = s.svgs.get(&id).map(|p| p.size);
-        let same =
-            |a: Size, b: Size| (a.width - b.width).abs() < 0.5 && (a.height - b.height).abs() < 0.5;
         if have.is_some_and(|h| same(h, want)) {
             return;
         }
@@ -353,8 +434,25 @@ impl App {
         }
         let request_id = s.next_request;
         s.next_request += 1;
-        s.pending = Some((request_id, id, want));
+        s.set_pending(Some((request_id, id, want)));
         s.last_asked = Some((id, want));
+        // Step 4 of a resize: if R hasn't answered in a moment, say so.
+        let weak_app = Rc::downgrade(self);
+        let sid = s.session_id;
+        s.pill_timer = Some(glib::timeout_add_local_once(BUSY_PILL_AFTER, move || {
+            let Some(app) = weak_app.upgrade() else {
+                return;
+            };
+            let mut sessions = app.sessions.borrow_mut();
+            if let Some(s) = sessions.get_mut(&sid) {
+                s.pill_timer = None;
+                if s.pending.is_some_and(|(id, _, _)| id == request_id) {
+                    if let Some(p) = &s.pill {
+                        p.set_visible(true);
+                    }
+                }
+            }
+        }));
         log!(
             "session {}: request #{request_id} plot {id} at {}x{}",
             s.conn,
@@ -419,14 +517,48 @@ impl App {
 
     fn open_window(self: &Rc<Self>, conn: u64) {
         let view = PlotView::default();
+        let pill = gtk::Label::builder()
+            .label("Waiting for R…")
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::End)
+            .margin_end(12)
+            .margin_bottom(12)
+            .can_target(false)
+            .visible(false)
+            .build();
+        pill.add_css_class("osd");
+        pill.add_css_class("rplot-pill");
+        let overlay = gtk::Overlay::builder().child(&view).build();
+        overlay.add_overlay(&pill);
         let (w, h) = DEFAULT_SIZE;
         let window = adw::ApplicationWindow::builder()
             .application(&self.app)
             .default_width(w)
             .default_height(h)
-            .content(&view)
+            .content(&overlay)
             .build();
         window.add_css_class("rplot-window");
+
+        let keys = gtk::EventControllerKey::new();
+        let weak_app = Rc::downgrade(self);
+        keys.connect_key_pressed(move |_, key, _, mods| {
+            use gdk::Key;
+            if mods.intersects(gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::ALT_MASK) {
+                return glib::Propagation::Proceed;
+            }
+            let nav = match key {
+                Key::h | Key::Left | Key::Page_Up => Nav::Prev,
+                Key::l | Key::Right | Key::Page_Down => Nav::Next,
+                Key::g | Key::Home => Nav::First,
+                Key::G | Key::End => Nav::Last,
+                _ => return glib::Propagation::Proceed,
+            };
+            if let Some(app) = weak_app.upgrade() {
+                app.navigate(conn, nav);
+            }
+            glib::Propagation::Stop
+        });
+        window.add_controller(keys);
 
         let weak_app = Rc::downgrade(self);
         view.connect_resized(move |_, _, _| {
@@ -448,6 +580,7 @@ impl App {
             window.set_title(Some(&s.title()));
             s.window = Some(window.clone());
             s.view = Some(view);
+            s.pill = Some(pill);
         }
         // Mapping a new window is the only time we present; plot updates
         // never ask for focus.
@@ -478,7 +611,7 @@ impl App {
             let mut sessions = app.sessions.borrow_mut();
             if let Some(s) = sessions.get_mut(&conn) {
                 s.settle = None;
-                Self::request_if_size_differs(s);
+                app.request_if_size_differs(s);
             }
         }));
     }
@@ -489,7 +622,11 @@ impl App {
             Some(s) => {
                 s.window = None;
                 s.view = None;
+                s.pill = None;
                 if let Some(id) = s.settle.take() {
+                    id.remove();
+                }
+                if let Some(id) = s.pill_timer.take() {
                     id.remove();
                 }
                 !s.connected()
@@ -499,5 +636,48 @@ impl App {
         if remove {
             sessions.remove(&conn);
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Nav {
+    Prev,
+    Next,
+    First,
+    Last,
+}
+
+fn same(a: Size, b: Size) -> bool {
+    (a.width - b.width).abs() < 0.5 && (a.height - b.height).abs() < 0.5
+}
+
+/// After `current` left the history: the plot that took its place, else the
+/// one before it, else none. `old` is the history before the change.
+fn nearest_remaining(old: &[u32], new: &[u32], current: Option<u32>) -> Option<u32> {
+    let at = current.and_then(|c| old.iter().position(|p| *p == c));
+    let Some(at) = at else {
+        return new.last().copied();
+    };
+    // Plots after the removed one, then before it, in order of closeness.
+    old[at + 1..]
+        .iter()
+        .chain(old[..at].iter().rev())
+        .find(|p| new.contains(p))
+        .copied()
+        .or_else(|| new.last().copied())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::nearest_remaining;
+
+    #[test]
+    fn nearest_after_removal() {
+        assert_eq!(nearest_remaining(&[1, 2, 3], &[1, 3], Some(2)), Some(3));
+        assert_eq!(nearest_remaining(&[1, 2, 3], &[1, 2], Some(3)), Some(2));
+        assert_eq!(nearest_remaining(&[1, 2, 3], &[], Some(2)), None);
+        assert_eq!(nearest_remaining(&[1, 2], &[5], Some(9)), Some(5));
+        // unigd may renumber nothing, but a cleared-then-redrawn history works.
+        assert_eq!(nearest_remaining(&[1, 2], &[7], Some(2)), Some(7));
     }
 }

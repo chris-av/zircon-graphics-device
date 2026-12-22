@@ -15,9 +15,17 @@ use std::time::{Duration, Instant};
 const IDLE_QUIT: Duration = Duration::from_secs(300);
 
 fn main() -> glib::ExitCode {
+    // RPLOT_VIEWER_ISOLATED (for tests): skip the D-Bus single-instance
+    // check, so a viewer with its own XDG_RUNTIME_DIR can run beside the
+    // user's. The socket lock still allows one viewer per runtime dir.
+    let flags = if std::env::var_os("RPLOT_VIEWER_ISOLATED").is_some() {
+        gtk::gio::ApplicationFlags::NON_UNIQUE
+    } else {
+        gtk::gio::ApplicationFlags::default()
+    };
     let app = adw::Application::builder()
         .application_id(app::APP_ID)
-        .flags(gtk::gio::ApplicationFlags::default())
+        .flags(flags)
         .build();
 
     // Only the primary instance gets `startup`. A second rplot-viewer started
@@ -40,6 +48,7 @@ fn main() -> glib::ExitCode {
                 return;
             }
         };
+        load_css();
         let (queue, raster_rx) = render::start(Box::new(render::ResvgRenderer::new()));
         let controller = app::App::new(gapp.clone(), queue);
 
@@ -90,4 +99,21 @@ fn main() -> glib::ExitCode {
     let code = app.run_with_args::<&str>(&[]);
     drop(state.take());
     code
+}
+
+/// Styling for the viewer's own (transient) controls; the plot is untouched.
+fn load_css() {
+    let Some(display) = gtk::gdk::Display::default() else {
+        return;
+    };
+    let css = gtk::CssProvider::new();
+    css.load_from_string(
+        ".rplot-pill { padding: 4px 10px; border-radius: 999px; \
+         background-color: alpha(black, 0.65); color: white; font-size: smaller; }",
+    );
+    gtk::style_context_add_provider_for_display(
+        &display,
+        &css,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
 }

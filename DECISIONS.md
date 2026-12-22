@@ -117,6 +117,35 @@ The tests cover:
 
 Build the fake viewer with `cargo build -p rplot-protocol --example fake_viewer` before running the tests. Otherwise the tests are skipped.
 
+### D10. Resizing and history (milestone 2)
+
+**Resize, in four steps:**
+1. While the size changes, the old frame is shown scaled to fit.
+2. 75 ms after the last change, the viewer asks R for the new size.
+3. The sharp frame replaces the old one in a single draw.
+4. If no answer has come 300 ms after the request, a "Waiting for R…" pill appears in the bottom-right corner. It hides as soon as the answer arrives or the session disconnects.
+
+The pill is the only transient control so far. It was part of the approved plan (four-step resize), so it is not a new permanent UI element.
+
+**History:**
+- `h`/Left/PageUp and `l`/Right/PageDown step through the plots; `g`/Home and `G`/End jump to the first and last.
+- The other keys stay in milestone 3. Navigation needs at least these to be usable.
+- A plot whose SVG is cached shows at once, scaled, while R redraws it at the window size.
+- A new plot always becomes the shown plot, as in quartz. The `follow_newest` setting is milestone 3.
+
+**Removal:**
+- When R removes the plot being shown (`ugd_remove`, `ugd_clear`), the viewer shows the next plot, else the previous one, else nothing.
+- Removing plots from the viewer (`d` with undo) is milestone 3.
+
+**No duplicate frames:** before, the newest plot was sent twice when R answered a viewer request for it: once as `RenderResult` and again as `PlotChanged`. Now:
+- After answering a request for the newest plot, the R client records it as sent.
+- A sync skips a frame that a pending request will answer.
+- The viewer also ignores an SVG identical to the one it has.
+
+The R test "a request while R computes" checks this.
+
+**Isolated test viewer:** `RPLOT_VIEWER_ISOLATED=1` turns off the D-Bus single-instance check. A test viewer with its own `XDG_RUNTIME_DIR`, and an absolute `WAYLAND_DISPLAY`, then runs beside the user's viewer instead of replacing it. Before this, every test with the real viewer had to kill the user's viewer.
+
 ## Dependencies
 
 - `extendr-api` 0.9: R bindings for the R package (decided in PLAN.md §2).
@@ -141,9 +170,17 @@ Timestamps come from `RPLOT_DEBUG=1` logs (R side, client worker and viewer shar
 
 The 100k case is slow because usvg parses 100k `<circle>` elements. Fixing that would take a different input format than SVG, which is a PLAN.md §2 decision, so it was not changed.
 
+**Milestone 2** (live viewer, isolated, base plot at 700x500 to 900x650, `hyprctl` resizes while R ran `Sys.sleep(10)`):
+- `Sys.sleep(10)` took 10.012 s, so resizes and history requests never interrupted R. R tests check the same against a request every 100 ms (sleep stays within 1.95–2.5 s).
+- Resize to ready: 80–110 ms for a base plot, with a 75 ms settle plus R's redraw and the raster. The ggplot2 figure is in the milestone 1 table above.
+- History step (`h`): the cached plot shows scaled within 60 ms, and sharp at the window size after 100 ms.
+- Resize while R computes (a 4 s busy loop): `Busy` after 100 ms, the pill after 300 ms, and the sharp frame 26 ms after R became free.
+- A screen recording of the run, sampled every 0.5 s, shows no blank or garbled frames. The recording is not in the repository because it also captured the terminal behind the window.
+
 ## Untested
 
 - After the fix, GTK sharpness was verified at 1.25x–2x on a headless Hyprland output and at 1x on eDP-1, but not recaptured on the physical panel at 1.5x. The compositor path is the same.
 - Emoji width handling is undecided (D4). It was planned for milestone 1 but deferred to milestone 3 (polish). Colour emoji show, but squeezed horizontally to unigd's `textLength`.
 - R.nvim: the agent tested the viewer from plain `R --interactive` only, not from R.nvim. The connection path does not depend on the front end, but it is untested there.
-- The resize measurement used discrete `hyprctl` resizes. Continuous mouse dragging was checked only by the code path (preview while the size is changing, one request after 75 ms of no change), not timed.
+- Resizes in milestones 1 and 2 were made with `hyprctl` (single steps plus a burst of 12 steps 30 ms apart), not with a mouse drag. The burst led to one request, 75 ms after the last step.
+- History keys were sent with Hyprland's `send_shortcut`. `h` and `l` were tested live; `g`, `G`, Home, End and PageUp/PageDown share the code path but were not pressed.

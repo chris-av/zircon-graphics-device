@@ -1,13 +1,21 @@
 //! A stand-in viewer for testing the R package without a display.
 //!
-//! Usage: fake_viewer <log file> [--size WxH] [--request WxH] [--exit-after N]
+//! Usage: fake_viewer <log file> [--size WxH] [--request WxH] [--request-plot ID]
+//!                    [--request-delay MS] [--request-every MS] [--exit-after N]
 //!
 //! Binds the socket at `$XDG_RUNTIME_DIR/rplot/viewer.sock`, answers Hello with
 //! the given window size, and appends one line per received message to the
-//! log file, e.g. `PlotChanged 0 720x576`. With `--request`, it asks for the
-//! first plot again at that size. With `--exit-after N`, it exits after N
-//! messages (to test a viewer dying mid-session).
+//! log file, e.g. `PlotChanged 0 720x576`.
+//!
+//! With `--request WxH`, after the first `PlotChanged` it asks for a plot at
+//! that size: the changed plot, or `--request-plot ID` once a later plot
+//! exists. `--request-delay` waits before asking; `--request-every` keeps
+//! asking (alternating with a slightly larger size) until the session ends.
+//! With `--exit-after N`, it exits after N messages (to test a viewer dying
+//! mid-session).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::time::Duration;
 
 use rplot_protocol::*;
 use std::io::Write;
@@ -41,6 +49,13 @@ fn main() {
     );
     let request = opt("--request").map(|s| parse_size(&s));
     let exit_after: Option<usize> = opt("--exit-after").map(|s| s.parse().expect("N"));
+    let ms = |name: &str| opt(name).map(|s| Duration::from_millis(s.parse().expect("MS")));
+    let plan = request.map(|size| RequestPlan {
+        size,
+        plot: opt("--request-plot").map(|s| s.parse().expect("ID")),
+        delay: ms("--request-delay").unwrap_or_default(),
+        every: ms("--request-every"),
+    });
 
     let path = socket_path().expect("socket path");
     ensure_private_dir(path.parent().expect("dir")).expect("private dir");
@@ -61,14 +76,52 @@ fn main() {
         let Ok(stream) = stream else { continue };
         let log = log.clone();
         let count = count.clone();
-        std::thread::spawn(move || serve(stream, size, request, exit_after, log, count));
+        std::thread::spawn(move || serve(stream, size, plan, exit_after, log, count));
     }
+}
+
+#[derive(Clone, Copy)]
+struct RequestPlan {
+    size: Size,
+    plot: Option<PlotId>,
+    delay: Duration,
+    every: Option<Duration>,
+}
+
+/// Sends the planned request(s) for `plot` from its own thread.
+fn start_requests(mut w: UnixStream, plan: RequestPlan, plot: PlotId) {
+    std::thread::spawn(move || {
+        std::thread::sleep(plan.delay);
+        let mut id = 1;
+        loop {
+            let size = if id % 2 == 0 {
+                Size {
+                    width: plan.size.width + 20.0,
+                    height: plan.size.height + 10.0,
+                }
+            } else {
+                plan.size
+            };
+            let req = ToSession::RenderRequest {
+                request_id: id,
+                plot_id: plot,
+                size,
+                zoom: 1.0,
+            };
+            if write_frame(&mut w, &req).is_err() {
+                return;
+            }
+            let Some(every) = plan.every else { return };
+            std::thread::sleep(every);
+            id += 1;
+        }
+    });
 }
 
 fn serve(
     mut s: UnixStream,
     size: Size,
-    request: Option<Size>,
+    plan: Option<RequestPlan>,
     exit_after: Option<usize>,
     log: Arc<Mutex<std::fs::File>>,
     count: Arc<AtomicUsize>,
@@ -113,17 +166,13 @@ fn serve(
                 write_frame(&mut s, &ToSession::HelloAck { window_size: size }).unwrap();
             }
             ToViewer::PlotChanged { plot_id, .. } if !asked => {
-                if let Some(r) = request {
-                    asked = true;
-                    let _ = write_frame(
-                        &mut s,
-                        &ToSession::RenderRequest {
-                            request_id: 1,
-                            plot_id,
-                            size: r,
-                            zoom: 1.0,
-                        },
-                    );
+                if let Some(plan) = plan {
+                    // With --request-plot, wait until a later plot exists.
+                    if plan.plot.is_none_or(|p| p != plot_id) {
+                        asked = true;
+                        let target = plan.plot.unwrap_or(plot_id);
+                        start_requests(s.try_clone().unwrap(), plan, target);
+                    }
                 }
             }
             _ => {}
